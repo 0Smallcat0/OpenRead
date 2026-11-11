@@ -21,6 +21,7 @@
     "gen:markers": "tsx scripts/gen-zh-markers.ts",
     "release:notes": "tsx scripts/release-notes.ts",
     "eval": "tsx eval/run.ts",
+    "eval:ablate": "tsx eval/ablate.ts",
     "eval:capture": "tsx eval/capture-run.ts",
     "eval:structured": "tsx eval/structured/run.ts",
     "bench": "tsx eval/bench/run.ts",

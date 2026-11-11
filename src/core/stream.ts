@@ -41,6 +41,11 @@ export interface StreamAssemblerOptions {
    * artifact-shaped and never resolves it cannot stall the first paint.
    */
   maxBuffer?: number;
+  /**
+   * Eval-only: switch off named parts of the cleaner so `pnpm eval:ablate` can
+   * measure what each one contributes. Never set in the product.
+   */
+  ablate?: ReadonlyArray<'preamble' | 'echo' | 'buffer'>;
 }
 
 /**
@@ -55,6 +60,7 @@ export class StreamAssembler {
   private readonly threshold: number;
   private readonly source: string;
   private readonly maxBuffer: number;
+  private readonly ablate: ReadonlySet<string>;
   /** Set when the flush dropped an echo, so the gap it left is not painted. */
   private trimNext = false;
 
@@ -63,6 +69,7 @@ export class StreamAssembler {
     this.threshold = options.bufferThreshold ?? 12;
     this.source = options.source?.trim() ?? '';
     this.maxBuffer = options.maxBuffer ?? 400;
+    this.ablate = new Set(options.ablate ?? []);
   }
 
   /**
@@ -77,6 +84,7 @@ export class StreamAssembler {
    */
   private shouldHold(): boolean {
     const buffer = this.buffer;
+    if (this.ablate.has('buffer')) return false;
     if (buffer.length >= this.maxBuffer) return false;
 
     // An echo of the source, still arriving. Only a complete prefix can be
@@ -134,8 +142,8 @@ export class StreamAssembler {
     // Unconditional: `cleanAIArtifacts` is a no-op on an opening that matches
     // no narration pattern, and running it only when `isAIThinking` fired meant
     // quote unwrapping never ran at all.
-    let clean = cleanAIArtifacts(raw, true);
-    if (this.source) clean = stripEcho(this.source, clean);
+    let clean = this.ablate.has('preamble') ? raw : cleanAIArtifacts(raw, true);
+    if (this.source && !this.ablate.has('echo')) clean = stripEcho(this.source, clean);
     // Both cleaners trim. When that was the only thing they did, keep the
     // buffer verbatim: the flush is often triggered *by* a newline, and
     // swallowing it would join the first two lines of a multi-line translation.
