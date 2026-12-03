@@ -132,7 +132,7 @@ nothing.
 The fix, shipped in the same change as this benchmark: migrate the client to
 the **native `/api/chat`** endpoint with `think: false` —
 
-- hybrid thinkers (qwen3 family) actually stop thinking: the same qwen3
+- hybrid thinkers (qwen3, qwen3.5) actually stop thinking: the same qwen3.5
   fixture went from **99 s / empty** to **1.6 s / TTFT 282 ms**;
 - non-thinkers (llama3.1) tolerate the flag as a no-op;
 - models that cannot stop thinking (deepseek-r1) still keep reasoning out of
