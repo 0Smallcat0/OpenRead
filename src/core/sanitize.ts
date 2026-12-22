@@ -104,7 +104,9 @@ export function stripEcho(input: string, output: string): string {
   const trimmedInput = input.trim();
   if (!trimmedInput) return output.trim();
   if (output.trim().toLowerCase().startsWith(trimmedInput.toLowerCase())) {
-    return output.trim().slice(trimmedInput.length).trim();
+    // Only the source came back: a name, a command, `AbortController`. That is
+    // the answer, not an echo in front of one, and '' reads as a failure.
+    return output.trim().slice(trimmedInput.length).trim() || output.trim();
   }
   return output.trim();
 }

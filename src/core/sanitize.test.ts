@@ -50,6 +50,13 @@ describe('stripEcho', () => {
     expect(stripEcho('Hello world', '你好世界')).toBe('你好世界');
   });
 
+  it('keeps an answer that is the source itself', () => {
+    // MDN's title `AbortController` got "no translation returned" under it.
+    expect(stripEcho('AbortController', 'AbortController')).toBe(
+      'AbortController',
+    );
+  });
+
   it('handles empty input by trimming output', () => {
     expect(stripEcho('', '  你好世界  ')).toBe('你好世界');
   });

@@ -143,7 +143,8 @@ export class StreamAssembler {
     // no narration pattern, and running it only when `isAIThinking` fired meant
     // quote unwrapping never ran at all.
     let clean = this.ablate.has('preamble') ? raw : cleanAIArtifacts(raw, true);
-    if (this.source && !this.ablate.has('echo')) clean = stripEcho(this.source, clean);
+    if (this.source && !this.ablate.has('echo'))
+      clean = stripEcho(this.source, clean);
     // Both cleaners trim. When that was the only thing they did, keep the
     // buffer verbatim: the flush is often triggered *by* a newline, and
     // swallowing it would join the first two lines of a multi-line translation.

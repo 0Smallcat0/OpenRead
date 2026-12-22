@@ -3,6 +3,7 @@
  *
  *   node eval/realsites/run.mjs --ext openread
  *   node eval/realsites/run.mjs --ext rival --dir <unpacked Read Frog>
+ *   node eval/realsites/run.mjs --ext immersive --dir <unpacked Immersive Translate>
  *   node eval/realsites/report.mjs
  *
  * --only a,b   those targets      --shard 0/3   a third of the list
@@ -58,7 +59,7 @@ mkdirSync(join(OUT, EXT), { recursive: true });
 if (!existsSync(DIR)) throw new Error(`No extension at ${DIR}`);
 
 const api = await startStandIn();
-const port = 9500 + (EXT === 'rival' ? 50 : 0) + SHARD;
+const port = 9500 + ({ rival: 50, immersive: 25 }[EXT] ?? 0) + SHARD;
 const profile = mkdtempSync(join(tmpdir(), `realsites-${EXT}-`));
 const chromeProcess = spawn(
   CHROME,
@@ -76,7 +77,7 @@ const chromeProcess = spawn(
     '--disable-backgrounding-occluded-windows',
     '--disable-renderer-backgrounding',
     ...(process.platform === 'linux' ? ['--no-sandbox'] : []),
-    ...(EXT === 'rival'
+    ...(EXT !== 'openread'
       ? [
           `--host-resolver-rules=MAP edge.microsoft.com:443 127.0.0.1:${api.tlsPort}`,
           '--ignore-certificate-errors',
@@ -139,6 +140,8 @@ if (EXT === 'openread') {
     });
     await chrome.storage.local.set({ apiKey: 'sk-not-a-key' });
   }, `http://127.0.0.1:${api.httpPort}`);
+} else if (EXT === 'immersive') {
+  await startImmersive();
 } else {
   await inWorker(async () => {
     const { config } = await chrome.storage.local.get('config');
@@ -155,7 +158,49 @@ if (EXT === 'openread') {
   await sleep(1500);
 }
 
+/**
+ * A fresh install answers the first click with a sign-in dialog. Its other
+ * button, "Switch to machine translation", leads to the Microsoft engine,
+ * which is the one the stand-in answers for.
+ */
+async function startImmersive() {
+  const page = await browser.newPage();
+  await page.goto('https://paulgraham.com/greatwork.html', {
+    waitUntil: 'domcontentloaded',
+  });
+  await sleep(4000);
+  await clickBall(page);
+  await sleep(5000);
+  // The dialog is centred; its button sits 94 px above the middle.
+  const middle = await page.evaluate(() => innerHeight / 2);
+  await page.mouse.click(822, middle - 94);
+  await sleep(4000);
+  await inWorker(async () => {
+    const { fullLocalUserConfig } = await chrome.storage.local.get();
+    await chrome.storage.local.set({
+      fullLocalUserConfig: {
+        ...fullLocalUserConfig,
+        targetLanguage: 'zh-TW',
+        translationService: 'bing',
+        userTranslationServices: { translationService: 'bing-free' },
+        updatedAt: new Date().toISOString(),
+        localUpdatedAt: new Date().toISOString(),
+      },
+    });
+  });
+  await sleep(1500);
+  await page.close();
+}
+
+/** The floating button, where it sits in a window of this size. */
+async function clickBall(page) {
+  await page.mouse.move(1243, 353);
+  await sleep(500);
+  await page.mouse.click(1243, 353);
+}
+
 const press = async (page) => {
+  if (EXT === 'immersive') return clickBall(page);
   if (EXT === 'rival') {
     // A page that focuses its search box on load would swallow the keys.
     await page.evaluate(() => document.activeElement?.blur());
@@ -280,7 +325,7 @@ async function runPdf(page, target, row) {
     .catch(() => undefined);
   await sleep(9000);
   row.openedAs = page.url().slice(0, 100);
-  if (EXT === 'rival') {
+  if (EXT !== 'openread') {
     // Its content script sits in Chrome's own viewer and offers to send the
     // file to its website; nothing is translated here.
     await shot(page, target, 'before');

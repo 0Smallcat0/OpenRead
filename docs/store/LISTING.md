@@ -1,7 +1,7 @@
 # Chrome Web Store listing copy
 
-Paste-ready copy for the store listing, current as of **2.24.0** (your own
-API key, YouTube captions).
+Paste-ready copy for the store listing, current as of **2.25.0** (text
+outside paragraph elements).
 
 > **Who it is written for.** The readers most likely to install a free,
 > no-login translator today are the ones a paid one has just pushed out: its

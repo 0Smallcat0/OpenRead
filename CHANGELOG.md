@@ -7,9 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [2.25.0] - 2026-12-23
+
 Thirty real pages, ten arXiv papers and ten YouTube videos, translated by
 OpenRead and by Read Frog with the same translator behind both. On the pages,
 2.24.0 reached 59% of the paragraphs a reader could see. It now reaches 99%.
+The pages were also run against Immersive Translate without an account: ahead on
+23, even on 6, behind on 1.
 The numbers, page by page, are in
 [`eval/realsites/RESULTS.md`](eval/realsites/RESULTS.md).
 
@@ -42,6 +46,9 @@ The numbers, page by page, are in
   in the same line as the original.
 - **A page that never stops changing is looked at again.** A ticker used to
   postpone that forever.
+- **A title that is a name keeps quiet.** With your own API key or Ollama, a
+  heading such as `AbortController` came back unchanged and was marked "no
+  translation returned". It is now left as it is.
 - **Labels for screen readers, dates and coordinates** no longer cost a request.
 
 ## [2.24.0] - 2026-10-22

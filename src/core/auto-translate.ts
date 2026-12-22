@@ -101,12 +101,17 @@ export function compareLanguage(
  */
 export function isExcepted(host: string, except: readonly string[]): boolean {
   const bare = (value: string): string =>
-    value.trim().toLowerCase().replace(/^www\./, '');
+    value
+      .trim()
+      .toLowerCase()
+      .replace(/^www\./, '');
   const target = bare(host);
   if (!target) return false;
   return except.some((entry) => {
     const listed = bare(entry);
-    return listed !== '' && (target === listed || target.endsWith(`.${listed}`));
+    return (
+      listed !== '' && (target === listed || target.endsWith(`.${listed}`))
+    );
   });
 }
 
