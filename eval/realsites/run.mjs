@@ -199,7 +199,7 @@ const settled = async (page, quiet = 2000, limit = 25000) => {
 async function runPage(page, target, row) {
   const response = await page.goto(target.url, {
     waitUntil: 'domcontentloaded',
-    timeout: 45000,
+    timeout: 90000,
   });
   row.status = response?.status() ?? 0;
   await sleep(6000);
@@ -276,7 +276,7 @@ async function runPage(page, target, row) {
 
 async function runPdf(page, target, row) {
   await page
-    .goto(target.url, { waitUntil: 'domcontentloaded', timeout: 45000 })
+    .goto(target.url, { waitUntil: 'domcontentloaded', timeout: 90000 })
     .catch(() => undefined);
   await sleep(9000);
   row.openedAs = page.url().slice(0, 100);
@@ -375,7 +375,7 @@ async function runVideo(page, target, row) {
 async function watchVideo(page, target, row) {
   await page.goto(target.url, {
     waitUntil: 'domcontentloaded',
-    timeout: 45000,
+    timeout: 90000,
   });
   // Ready when the film itself runs: an advertisement has no captions.
   await page
@@ -437,7 +437,11 @@ async function watchVideo(page, target, row) {
       return {
         // Short lines carry no id; the filler starts the same way.
         marker: /※[一-龥]{4}|這是/.test(text),
-        caption: on && Boolean(own?.textContent.trim()),
+        // An advertisement can start late and has captions of its own.
+        caption:
+          on &&
+          !document.querySelector('.ad-showing') &&
+          Boolean(own?.textContent.trim()),
         t: document.querySelector('video')?.currentTime ?? 0,
         text: own?.textContent.trim().slice(0, 80) ?? '',
       };

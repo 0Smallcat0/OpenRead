@@ -148,20 +148,8 @@ const pdfs = section(
 );
 const videos = section(
   'youtube',
-  [
-    'Video',
-    'OpenRead',
-    'Read Frog',
-    'First translated line, OpenRead (s)',
-    'First translated line, Read Frog (s)',
-    'OpenRead is',
-  ],
-  (r) => [
-    text(r.first),
-    text(r.rival),
-    seconds(r.first?.firstMs),
-    seconds(r.rival?.firstMs),
-  ],
+  ['Video', 'OpenRead', 'Read Frog', 'OpenRead is'],
+  (r) => [text(r.first), text(r.rival)],
 );
 
 const out = `# 50 real targets, OpenRead and Read Frog side by side
@@ -193,6 +181,9 @@ table therefore compares what each extension finds, where it puts it and how it
 queues it. It says nothing about the quality of a translation, or about the
 speed of a real engine.
 
+Pages and PDFs ran on a Linux server, the videos on a Windows PC, because
+YouTube asks a server to sign in.
+
 Read Frog was given its default Microsoft engine as the starting point, since a
 fresh install asks for a login first, and its default hotkey.
 
@@ -201,7 +192,8 @@ first (more than one paragraph apart), then damage (more than two places apart),
 then the wait (more than half a second apart). For PDFs it is the text on the first three
 pages. Read Frog offers to open a PDF on its own website instead; that site was
 not tested. For videos it is the share of moments with a caption on screen that
-had a translated line.
+had a translated line, sampled twice a second for up to 50 samples; the videos were
+run once.
 
 ## Pages
 
