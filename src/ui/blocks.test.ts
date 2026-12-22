@@ -33,6 +33,14 @@ function textsOf(elements: HTMLElement[]): string[] {
 }
 
 describe('hasTranslatableText', () => {
+  it('leaves coordinates and dates alone (Japanese Wikipedia)', () => {
+    expect(hasTranslatableText('北緯35度39分31秒 東経139度44分44秒')).toBe(
+      false,
+    );
+    expect(hasTranslatableText('Dec 14, 2026 18:30')).toBe(false);
+    expect(hasTranslatableText('In 2026 it sold 1,234,567 copies.')).toBe(true);
+  });
+
   it('rejects text shorter than the minimum', () => {
     expect(hasTranslatableText('Read more')).toBe(false);
     expect(hasTranslatableText('x'.repeat(MIN_BLOCK_CHARS))).toBe(true);
@@ -351,7 +359,7 @@ describe('navigation chrome', () => {
 describe('contentRoot', () => {
   it('narrows to the landmark a page declares', () => {
     render(`
-      <div><p>Chrome that lives outside the main region.</p></div>
+      <div><p>Log in or register</p></div>
       <main><p>The opening sentence of the actual article.</p></main>
     `);
     expect(contentRoot(document.body)).toBe(document.querySelector('main'));
@@ -587,5 +595,146 @@ describe('protectedText', () => {
     );
     expect(hidden.text).toBe('Prose [[0]] ends.');
     expect(hidden.values).toEqual(['x = 1']);
+  });
+});
+
+/**
+ * Each of these is a page in `eval/realsites` where text a reader could see
+ * stayed in the original language.
+ */
+describe('text that real pages do not put in a paragraph', () => {
+  const marked = { ...visible, markRuns: true };
+  const collected = (html: string): string[] =>
+    collectBlocks(render(html), marked).map((block) =>
+      visibleText(block).replace(/\s+/g, ' ').trim(),
+    );
+
+  it('collects sentences written straight into a div (Bluesky, Steam)', () => {
+    expect(
+      collected(`
+        <div><div>A post that never uses a paragraph element.</div></div>
+        <div>4 hours ago</div>
+        <div>Sign up now</div>
+      `),
+    ).toEqual(['A post that never uses a paragraph element.']);
+  });
+
+  it('collects the text beside a paragraph (Hacker News)', () => {
+    expect(
+      collected(`
+        <div>The first paragraph of a comment has no element.<p>The second one has.</p></div>
+      `),
+    ).toEqual([
+      'The first paragraph of a comment has no element.',
+      'The second one has.',
+    ]);
+  });
+
+  it('cuts at a blank line made of br (Paul Graham)', () => {
+    expect(
+      collected(`
+        <div>The first paragraph is typed here.<br><br>The second one follows it here.</div>
+      `),
+    ).toEqual([
+      'The first paragraph is typed here.',
+      'The second one follows it here.',
+    ]);
+  });
+
+  it('cuts a very long text at every br (Aozora Bunko)', () => {
+    const line = 'これは一行がそのまま一段落になっている小説の文章です。';
+    const long = Array.from({ length: 40 }, () => line).join('<br>');
+    expect(collected(`<div>${long}</div>`)).toHaveLength(40);
+    expect(
+      collected(`<p>A verse has short lines,<br>and stays one block.</p>`),
+    ).toHaveLength(1);
+  });
+
+  it('leaves the reading aid out of the word it explains', () => {
+    expect(
+      collected(
+        '<p><ruby>吾輩<rt>わがはい</rt></ruby>は猫である。名前はまだ無い。</p>',
+      ),
+    ).toEqual(['吾輩は猫である。名前はまだ無い。']);
+  });
+
+  it('reads every article of a front page, not the first (The Register)', () => {
+    const teaser = (n: number): string =>
+      `<article><h2>Headline number ${String(n)} of the front page</h2></article>`;
+    expect(collected(teaser(1) + teaser(2) + teaser(3))).toHaveLength(3);
+  });
+
+  it('keeps an article header and aside, and drops the site ones', () => {
+    expect(
+      collected(`
+        <header><p>The masthead of the whole site is not read.</p></header>
+        <main>
+          <header><h1>The title is in the header</h1></header>
+          <p>${'The body of the article. '.repeat(10)}</p>
+          <aside><p>A note beside the text belongs to it.</p></aside>
+        </main>
+      `).map((text) => text.slice(0, 26)),
+    ).toEqual([
+      'The title is in the header',
+      'The body of the article. T',
+      'A note beside the text bel',
+    ]);
+  });
+
+  it('reads a notice outside the main region, but no menu (dev.to)', () => {
+    expect(
+      collected(`
+        <div><p>Log in or register</p></div>
+        <main><p>${'The body of the article. '.repeat(10)}</p></main>
+        <div><p>A notice under the article, in a full sentence.</p></div>
+      `).map((text) => text.slice(0, 24)),
+    ).toEqual(['The body of the article.', 'A notice under the artic']);
+  });
+
+  it('reads what a sidebar says and not what it links to (dev.to)', () => {
+    expect(
+      collected(`
+        <main><p>${'The body of the article. '.repeat(10)}</p></main>
+        <aside>
+          <div>An engineer who likes to visualize technical concepts.</div>
+          <div><a>A very long title of another article on the same site</a></div>
+        </aside>
+      `).map((text) => text.slice(0, 11)),
+    ).toEqual(['The body of', 'An engineer']);
+  });
+
+  it('leaves a row of controls written as links alone (Hacker News)', () => {
+    expect(
+      collected(`
+        <div><a>parent</a> | <a>context</a> | <a>favorite</a> | <a>unvote</a> | <a>root</a></div>
+      `),
+    ).toEqual([]);
+  });
+
+  it('leaves a button label alone and reads a card that acts as one', () => {
+    expect(
+      collected(`
+        <button><span>Add this product to your basket</span></button>
+        <a role="button"><div>${'An update has been released for the game. '.repeat(3)}</div></a>
+      `).map((text) => text.slice(0, 13)),
+    ).toEqual(['An update has']);
+  });
+
+  it('reads what a page invites inside a part it declines (Mastodon)', () => {
+    expect(
+      collected(`
+        <div class="notranslate">
+          <p>A label of the app that must not be read.</p>
+          <div class="translate"><p>A post its author wants translated.</p></div>
+        </div>
+      `),
+    ).toEqual(['A post its author wants translated.']);
+  });
+
+  it('skips text squeezed into a pixel for screen readers (GitHub)', () => {
+    const element = document.createElement('h2');
+    element.getBoundingClientRect = () => new DOMRect(0, 0, 1, 1);
+    Object.defineProperty(element, 'offsetParent', { value: document.body });
+    expect(isElementVisible(element)).toBe(false);
   });
 });

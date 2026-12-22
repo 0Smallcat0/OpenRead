@@ -1,0 +1,352 @@
+[
+  {
+    "id": "en-news-bbc",
+    "kind": "page",
+    "lang": "en",
+    "type": "news",
+    "url": "https://www.bbc.com/news"
+  },
+  {
+    "id": "en-news-propublica",
+    "kind": "page",
+    "lang": "en",
+    "type": "news",
+    "url": "https://www.propublica.org/"
+  },
+  {
+    "id": "en-news-register",
+    "kind": "page",
+    "lang": "en",
+    "type": "news",
+    "url": "https://www.theregister.com/"
+  },
+  {
+    "id": "en-docs-mdn",
+    "kind": "page",
+    "lang": "en",
+    "type": "docs",
+    "url": "https://developer.mozilla.org/en-US/docs/Web/API/AbortController"
+  },
+  {
+    "id": "en-docs-python",
+    "kind": "page",
+    "lang": "en",
+    "type": "docs",
+    "url": "https://docs.python.org/3/tutorial/classes.html"
+  },
+  {
+    "id": "en-forum-lwn",
+    "kind": "page",
+    "lang": "en",
+    "type": "forum",
+    "url": "https://lwn.net/Articles/990273/"
+  },
+  {
+    "id": "en-shop-books",
+    "kind": "page",
+    "lang": "en",
+    "type": "shop",
+    "url": "https://books.toscrape.com/catalogue/a-light-in-the-attic_1000/index.html"
+  },
+  {
+    "id": "en-essay-pg",
+    "kind": "page",
+    "lang": "en",
+    "type": "essay",
+    "url": "https://paulgraham.com/greatwork.html"
+  },
+  {
+    "id": "ja-news-publickey",
+    "kind": "page",
+    "lang": "ja",
+    "type": "news",
+    "url": "https://www.publickey1.jp/"
+  },
+  {
+    "id": "ja-docs-mdn",
+    "kind": "page",
+    "lang": "ja",
+    "type": "docs",
+    "url": "https://developer.mozilla.org/ja/docs/Web/JavaScript/Guide/Introduction"
+  },
+  {
+    "id": "ja-wiki",
+    "kind": "page",
+    "lang": "ja",
+    "type": "reference",
+    "url": "https://ja.wikipedia.org/wiki/%E6%9D%B1%E4%BA%AC%E3%82%BF%E3%83%AF%E3%83%BC"
+  },
+  {
+    "id": "ja-forum-qiita",
+    "kind": "page",
+    "lang": "ja",
+    "type": "forum",
+    "url": "https://qiita.com/jnchito/items/42193d066bd61c740612"
+  },
+  {
+    "id": "ja-novel-aozora",
+    "kind": "page",
+    "lang": "ja",
+    "type": "book",
+    "url": "https://www.aozora.gr.jp/cards/000148/files/789_14547.html"
+  },
+  {
+    "id": "ko-wiki",
+    "kind": "page",
+    "lang": "ko",
+    "type": "reference",
+    "url": "https://ko.wikipedia.org/wiki/%EC%84%9C%EC%9A%B8%ED%8A%B9%EB%B3%84%EC%8B%9C"
+  },
+  {
+    "id": "ko-forum-geeknews",
+    "kind": "page",
+    "lang": "ko",
+    "type": "forum",
+    "url": "https://news.hada.io/topic?id=12500"
+  },
+  {
+    "id": "ko-docs-mdn",
+    "kind": "page",
+    "lang": "ko",
+    "type": "docs",
+    "url": "https://developer.mozilla.org/ko/docs/Web/JavaScript/Guide/Introduction"
+  },
+  {
+    "id": "de-news-dlf",
+    "kind": "page",
+    "lang": "de",
+    "type": "news",
+    "url": "https://www.deutschlandfunk.de/"
+  },
+  {
+    "id": "de-dictionary-dwds",
+    "kind": "page",
+    "lang": "de",
+    "type": "reference",
+    "url": "https://www.dwds.de/wb/Haus"
+  },
+  {
+    "id": "de-docs-selfhtml",
+    "kind": "page",
+    "lang": "de",
+    "type": "docs",
+    "url": "https://wiki.selfhtml.org/wiki/HTML/Tutorials/Einstieg"
+  },
+  {
+    "id": "de-shop-ikea",
+    "kind": "page",
+    "lang": "de",
+    "type": "shop",
+    "url": "https://www.ikea.com/de/de/p/billy-buecherregal-weiss-00263850/"
+  },
+  {
+    "id": "dyn-hn",
+    "kind": "page",
+    "lang": "en",
+    "type": "comments",
+    "url": "https://news.ycombinator.com/item?id=8863"
+  },
+  {
+    "id": "dyn-github-issue",
+    "kind": "page",
+    "lang": "en",
+    "type": "comments",
+    "url": "https://github.com/mozilla/pdf.js/issues/7360"
+  },
+  {
+    "id": "dyn-github-readme",
+    "kind": "page",
+    "lang": "en",
+    "type": "app",
+    "url": "https://github.com/ollama/ollama"
+  },
+  {
+    "id": "dyn-bluesky",
+    "kind": "page",
+    "lang": "en",
+    "type": "feed",
+    "url": "https://bsky.app/profile/bsky.app"
+  },
+  {
+    "id": "dyn-mastodon",
+    "kind": "page",
+    "lang": "en",
+    "type": "feed",
+    "url": "https://mastodon.social/@Gargron"
+  },
+  {
+    "id": "dyn-discourse",
+    "kind": "page",
+    "lang": "en",
+    "type": "comments",
+    "url": "https://meta.discourse.org/t/what-is-discourse/1"
+  },
+  {
+    "id": "dyn-discourse-python",
+    "kind": "page",
+    "lang": "en",
+    "type": "comments",
+    "url": "https://discuss.python.org/t/pep-703-making-the-global-interpreter-lock-optional-3-12-updates/26503"
+  },
+  {
+    "id": "dyn-devto",
+    "kind": "page",
+    "lang": "en",
+    "type": "article",
+    "url": "https://dev.to/lydiahallie/javascript-visualized-event-loop-3dif"
+  },
+  {
+    "id": "dyn-react-docs",
+    "kind": "page",
+    "lang": "en",
+    "type": "docs app",
+    "url": "https://react.dev/learn/thinking-in-react"
+  },
+  {
+    "id": "dyn-steam",
+    "kind": "page",
+    "lang": "en",
+    "type": "shop",
+    "url": "https://store.steampowered.com/app/620/Portal_2/"
+  },
+  {
+    "id": "pdf-attention",
+    "kind": "pdf",
+    "lang": "en",
+    "type": "paper",
+    "url": "https://arxiv.org/pdf/1706.03762"
+  },
+  {
+    "id": "pdf-bert",
+    "kind": "pdf",
+    "lang": "en",
+    "type": "paper",
+    "url": "https://arxiv.org/pdf/1810.04805"
+  },
+  {
+    "id": "pdf-resnet",
+    "kind": "pdf",
+    "lang": "en",
+    "type": "paper",
+    "url": "https://arxiv.org/pdf/1512.03385"
+  },
+  {
+    "id": "pdf-adam",
+    "kind": "pdf",
+    "lang": "en",
+    "type": "paper",
+    "url": "https://arxiv.org/pdf/1412.6980"
+  },
+  {
+    "id": "pdf-gan",
+    "kind": "pdf",
+    "lang": "en",
+    "type": "paper",
+    "url": "https://arxiv.org/pdf/1406.2661"
+  },
+  {
+    "id": "pdf-vit",
+    "kind": "pdf",
+    "lang": "en",
+    "type": "paper",
+    "url": "https://arxiv.org/pdf/2010.11929"
+  },
+  {
+    "id": "pdf-lora",
+    "kind": "pdf",
+    "lang": "en",
+    "type": "paper",
+    "url": "https://arxiv.org/pdf/2106.09685"
+  },
+  {
+    "id": "pdf-ddpm",
+    "kind": "pdf",
+    "lang": "en",
+    "type": "paper",
+    "url": "https://arxiv.org/pdf/2006.11239"
+  },
+  {
+    "id": "pdf-ligo",
+    "kind": "pdf",
+    "lang": "en",
+    "type": "paper",
+    "url": "https://arxiv.org/pdf/1602.03837"
+  },
+  {
+    "id": "pdf-perelman",
+    "kind": "pdf",
+    "lang": "en",
+    "type": "paper",
+    "url": "https://arxiv.org/pdf/math/0211159"
+  },
+  {
+    "id": "yt-gpt",
+    "kind": "youtube",
+    "lang": "en",
+    "type": "auto captions",
+    "url": "https://www.youtube.com/watch?v=kCc8FmEb1nY"
+  },
+  {
+    "id": "yt-3b1b",
+    "kind": "youtube",
+    "lang": "en",
+    "type": "captions",
+    "url": "https://www.youtube.com/watch?v=aircAruvnKk"
+  },
+  {
+    "id": "yt-ted",
+    "kind": "youtube",
+    "lang": "en",
+    "type": "captions",
+    "url": "https://www.youtube.com/watch?v=arj7oStGLkU"
+  },
+  {
+    "id": "yt-jobs",
+    "kind": "youtube",
+    "lang": "en",
+    "type": "captions",
+    "url": "https://www.youtube.com/watch?v=UF8uR6Z6KLc"
+  },
+  {
+    "id": "yt-robinson",
+    "kind": "youtube",
+    "lang": "en",
+    "type": "captions",
+    "url": "https://www.youtube.com/watch?v=iG9CE55wbtY"
+  },
+  {
+    "id": "yt-kurzgesagt",
+    "kind": "youtube",
+    "lang": "en",
+    "type": "captions",
+    "url": "https://www.youtube.com/watch?v=JQVmkDUkZT4"
+  },
+  {
+    "id": "yt-veritasium",
+    "kind": "youtube",
+    "lang": "en",
+    "type": "captions",
+    "url": "https://www.youtube.com/watch?v=HeQX2HjkcNo"
+  },
+  {
+    "id": "yt-computerphile",
+    "kind": "youtube",
+    "lang": "en",
+    "type": "captions",
+    "url": "https://www.youtube.com/watch?v=7U-RbOKanYs"
+  },
+  {
+    "id": "yt-transformers",
+    "kind": "youtube",
+    "lang": "en",
+    "type": "captions",
+    "url": "https://www.youtube.com/watch?v=wjZofJX0v4M"
+  },
+  {
+    "id": "yt-karpathy-intro",
+    "kind": "youtube",
+    "lang": "en",
+    "type": "captions",
+    "url": "https://www.youtube.com/watch?v=zjkBMFhNj_g"
+  }
+]

@@ -5,6 +5,45 @@ All notable changes to this project are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+Thirty real pages, ten arXiv papers and ten YouTube videos, translated by
+OpenRead and by Read Frog with the same translator behind both. On the pages,
+2.24.0 reached 59% of the paragraphs a reader could see. It now reaches 99%.
+The numbers, page by page, are in
+[`eval/realsites/RESULTS.md`](eval/realsites/RESULTS.md).
+
+### Added
+
+- **`pnpm eval:realsites`** opens each target in a fresh profile, translates it,
+  takes screenshots before and after, and measures what was translated, what
+  the page lost by it, and how long it took.
+
+### Fixed
+
+- **Text that is not in a paragraph element is translated.** Bluesky posts,
+  Steam descriptions and many news fronts write into a `<div>`, and were left in
+  the original.
+- **So is text with no element of its own**: the first paragraph of a Hacker
+  News comment, an essay typed with blank lines, a novel on Aozora Bunko. Undo
+  puts the page back exactly as it was.
+- **Japanese and Korean paragraphs are no longer taken for Chinese.** One
+  Japanese word in Traditional characters was enough to skip the whole
+  paragraph when translating to Traditional Chinese.
+- **A front page is read to the end.** With many `<article>` elements on a page,
+  only the first was.
+- **Mastodon** marks its whole app as not to be translated and its posts as to be
+  translated. The posts are now translated.
+- **Text outside the main region** is translated when it is written in
+  sentences: a notice, an author's description. Menus still are not.
+- **A card of fixed height, or text cut to two lines, makes room** for the
+  translation, and closes again on undo.
+- **A translation inside a web component has its style**, instead of running on
+  in the same line as the original.
+- **A page that never stops changing is looked at again.** A ticker used to
+  postpone that forever.
+- **Labels for screen readers, dates and coordinates** no longer cost a request.
+
 ## [2.24.0] - 2026-10-22
 
 The release for the reader a paid translator has just turned away. When its
@@ -268,7 +307,7 @@ fixed.
   listing had always shown a bare `OpenRead`, which carries no keywords and sits
   one space away from an unrelated extension called **Open Read** (a paywall
   shortcut, 104 users, untouched since February). It is now `OpenRead — Local
-  Bilingual Translation`, 38 of the 45 characters a manifest name may have.
+Bilingual Translation`, 38 of the 45 characters a manifest name may have.
   `short_name` keeps `OpenRead` for the toolbar tooltip and the extensions list,
   where a tagline is only something to truncate.
 

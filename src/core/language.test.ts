@@ -63,6 +63,29 @@ describe('shouldBypassAI', () => {
     expect(shouldBypassAI('안녕하세요', 'Korean')).toBe(true);
   });
 
+  it('does not mistake Japanese or Korean for the Chinese target', () => {
+    // 語, 東 and 車 are Traditional characters and everyday Japanese ones.
+    // Every paragraph holding one was skipped as "already Chinese": 14 of 23
+    // on MDN's Japanese page about JavaScript.
+    for (const text of [
+      '東京は日本の首都で、世界でも最大級の都市のひとつです。',
+      'JavaScript は、軽量なプログラミング言語です。',
+      '総合電波塔の設置経営、観光施設の経営、不動産賃貸業',
+      '훈민정음(訓民正音)은 한글의 옛 이름이다.',
+    ]) {
+      expect(shouldBypassAI(text, 'Traditional Chinese')).toBe(false);
+    }
+  });
+
+  it('still skips Traditional Chinese that quotes a little Japanese', () => {
+    expect(
+      shouldBypassAI(
+        '這家店的招牌寫著「の」，其實整份菜單與店員說的都是臺灣的中文。',
+        'Traditional Chinese',
+      ),
+    ).toBe(true);
+  });
+
   it('returns false on empty input', () => {
     expect(shouldBypassAI('', 'Traditional Chinese')).toBe(false);
   });

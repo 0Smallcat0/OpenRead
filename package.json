@@ -23,6 +23,7 @@
     "eval": "tsx eval/run.ts",
     "eval:ablate": "tsx eval/ablate.ts",
     "eval:capture": "tsx eval/capture-run.ts",
+    "eval:realsites": "node eval/realsites/run.mjs",
     "eval:structured": "tsx eval/structured/run.ts",
     "bench": "tsx eval/bench/run.ts",
     "bench:agreement": "tsx eval/bench/agreement.ts",

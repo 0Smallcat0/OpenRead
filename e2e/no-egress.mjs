@@ -51,7 +51,8 @@
  * Requires Chrome 138 or newer — older versions have no built-in translator,
  * the request would fall through to Ollama, and assertion 2 would catch it.
  *
- * Environment overrides: OPENREAD_CHROME, OPENREAD_PROFILE.
+ * Environment overrides: OPENREAD_CHROME, OPENREAD_PROFILE, and
+ * OPENREAD_HEADLESS=1 to run without a window.
  */
 import puppeteer from 'puppeteer-core';
 import { spawn } from 'node:child_process';
@@ -184,6 +185,7 @@ const chrome = spawn(
     '--enable-unsafe-extension-debugging',
     '--no-first-run',
     '--no-default-browser-check',
+    ...(process.env.OPENREAD_HEADLESS ? ['--headless=new'] : []),
     'about:blank',
   ],
   { stdio: 'ignore' },

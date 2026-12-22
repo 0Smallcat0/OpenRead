@@ -39,6 +39,10 @@ import {
   queryDeep,
   TRANSLATED_ATTR,
   BILINGUAL_CLASS,
+  ORIGINAL_CLASS,
+  RUN_CLASS,
+  contentNodes,
+  removeRunMarkers,
   OWN_UI,
   type CollectOptions,
 } from './blocks';
@@ -63,8 +67,9 @@ export const PROGRESS_ID = 'oit-page-progress';
  * Removing it puts the nodes back exactly where they were, so undo is still
  * byte for byte.
  */
-export const ORIGINAL_CLASS = 'oit-original';
+export { ORIGINAL_CLASS };
 const STYLE_ID = 'oit-page-style';
+const SHADOW_STYLE_CLASS = 'oit-shadow-style';
 
 /**
  * Two at a time.
@@ -198,9 +203,17 @@ export function applyAppearance(root: Document, appearance: Appearance): void {
  */
 function wrapOriginal(block: HTMLElement): void {
   if (block.querySelector(`:scope > .${ORIGINAL_CLASS}`)) return;
+  if (block.previousElementSibling?.classList.contains(ORIGINAL_CLASS)) return;
   const doc = block.ownerDocument;
   const holder = doc.createElement('span');
   holder.className = ORIGINAL_CLASS;
+  if (block.classList.contains(RUN_CLASS)) {
+    // A run's text stands before its marker rather than inside it.
+    const nodes = contentNodes(block).filter((node) => node.isConnected);
+    block.parentNode?.insertBefore(holder, nodes[0] ?? block);
+    for (const node of nodes) holder.appendChild(node);
+    return;
+  }
   while (block.firstChild) holder.appendChild(block.firstChild);
   block.appendChild(holder);
 }
@@ -348,6 +361,9 @@ export function clearPageTranslation(root: ParentNode): number {
     unwrapOriginal(holder);
   for (const marked of queryDeep(root, `[${TRANSLATED_ATTR}]`))
     marked.removeAttribute(TRANSLATED_ATTR);
+  removeRunMarkers(root);
+  giveRoomBack(root);
+  for (const style of queryDeep(root, `.${SHADOW_STYLE_CLASS}`)) style.remove();
   return inserted.length;
 }
 
@@ -463,6 +479,32 @@ function ensureStyle(doc: Document): void {
 }
 `;
   (doc.head ?? doc.documentElement).appendChild(style);
+}
+
+/**
+ * The same rules, inside a shadow tree.
+ *
+ * A stylesheet in `<head>` stops at a shadow boundary, so a translation put
+ * into a web component had none: it ran on from the last word of the original
+ * in the same line, and in translation-only mode the original stayed. Seen on
+ * the first cookie dialog of the first shop tried.
+ */
+function ensureShadowStyle(block: HTMLElement): void {
+  const tree = block.getRootNode();
+  // 11 = DOCUMENT_FRAGMENT_NODE. A detached block's root is an element.
+  if (tree.nodeType !== 11 || !('host' in tree)) return;
+  const shadow = tree as ShadowRoot;
+  if (shadow.querySelector(`.${SHADOW_STYLE_CLASS}`)) return;
+  const rules = shadow.ownerDocument.getElementById(STYLE_ID)?.textContent;
+  if (!rules) return;
+  const style = shadow.ownerDocument.createElement('style');
+  style.className = SHADOW_STYLE_CLASS;
+  // `:root` matches nothing in here; the settings live on the page's.
+  style.textContent = rules.replace(
+    /:root(\[[^\]]+\])/g,
+    ':host-context(html$1)',
+  );
+  shadow.appendChild(style);
 }
 
 /**
@@ -586,6 +628,77 @@ function mountProgress(doc: Document, onStop: () => void): Progress {
   };
 }
 
+/** How far up to look for a box too small for the translation. */
+const ROOM_LEVELS = 6;
+
+/** Inline styles changed to make room, to be put back on undo. */
+const roomMade = new WeakMap<HTMLElement, [property: string, was: string][]>();
+const ROOM_ATTR = 'data-oit-room';
+
+/**
+ * Let a box that was sized for the original hold the translation too.
+ *
+ * A teaser cut to two lines, a card of fixed height, a table row that hides
+ * what does not fit: the translation goes in and the page hides it. Measured on
+ * 40 real pages, that was most of what a reader would call broken.
+ *
+ * Only boxes that held everything before the translation went in. One that was
+ * already cutting its content — a collapsed "read more", a carousel — is cut on
+ * purpose, and opening it would show the reader something the page meant to
+ * keep folded. The one exception is a line clamp, whose whole purpose is to be
+ * shorter than its text.
+ */
+function makeRoom(block: HTMLElement, insert: () => void): void {
+  const view = block.ownerDocument.defaultView;
+  const boxes: { box: HTMLElement; clamped: boolean }[] = [];
+  if (view) {
+    let at: HTMLElement | null = block;
+    for (let i = 0; at && i < ROOM_LEVELS; i++, at = at.parentElement) {
+      if (at === block.ownerDocument.body) break;
+      const style = view.getComputedStyle(at);
+      if (!/hidden|clip/.test(style.overflowY ?? '')) continue;
+      const clamp = style.getPropertyValue('-webkit-line-clamp');
+      const clamped = clamp !== '' && clamp !== 'none';
+      if (!clamped && at.scrollHeight > at.clientHeight + 2) break;
+      boxes.push({ box: at, clamped });
+    }
+  }
+  insert();
+  for (const { box, clamped } of boxes) {
+    if (box.scrollHeight <= box.clientHeight + 2) continue;
+    if (clamped) setForRoom(box, '-webkit-line-clamp', 'unset');
+    if (box.scrollHeight <= box.clientHeight + 2) continue;
+    setForRoom(box, 'max-height', 'none');
+    setForRoom(box, 'height', 'auto');
+  }
+}
+
+function setForRoom(box: HTMLElement, property: string, value: string): void {
+  const changed = roomMade.get(box) ?? [];
+  if (!changed.some(([name]) => name === property)) {
+    changed.push([property, box.style.getPropertyValue(property)]);
+    roomMade.set(box, changed);
+  }
+  if (!box.hasAttribute(ROOM_ATTR)) {
+    box.setAttribute(ROOM_ATTR, box.hasAttribute('style') ? 'styled' : '');
+  }
+  box.style.setProperty(property, value, 'important');
+}
+
+function giveRoomBack(root: ParentNode): void {
+  for (const box of queryDeep<HTMLElement>(root, `[${ROOM_ATTR}]`)) {
+    for (const [property, was] of roomMade.get(box) ?? []) {
+      if (was) box.style.setProperty(property, was);
+      else box.style.removeProperty(property);
+    }
+    roomMade.delete(box);
+    if (box.getAttribute(ROOM_ATTR) === '' && !box.getAttribute('style')) {
+      box.removeAttribute('style');
+    }
+    box.removeAttribute(ROOM_ATTR);
+  }
+}
+
 function attach(
   block: HTMLElement,
   text: string,
@@ -614,7 +727,10 @@ function attach(
   node.setAttribute('dir', 'auto');
   if (failed) node.setAttribute('data-oit-failed', '');
   node.textContent = text;
-  block.appendChild(node);
+  ensureShadowStyle(block);
+  makeRoom(block, () => {
+    block.appendChild(node);
+  });
   block.setAttribute(TRANSLATED_ATTR, '');
 }
 
@@ -801,6 +917,7 @@ function collect(root: Document, deps: PageTranslateDeps): HTMLElement[] {
   return collectBlocks(root.body ?? root, {
     isVisible: deps.isVisible ?? isElementVisible,
     shouldSkipText: deps.shouldSkipText,
+    markRuns: true,
   });
 }
 
@@ -854,7 +971,10 @@ function startWatching(root: Document, deps: PageTranslateDeps): void {
   if (typeof view.MutationObserver === 'function') {
     state.mutation = new view.MutationObserver((records) => {
       if (records.every(isOurs)) return;
-      if (state.rescan !== null) clearTimeout(state.rescan);
+      // Already due: leave it. Pushing it back on every change meant a page
+      // with a ticker or a rotating banner, which changes more often than the
+      // wait is long, was never looked at again.
+      if (state.rescan !== null) return;
       state.rescan = setTimeout(() => {
         if (watch !== state) return;
         state.rescan = null;

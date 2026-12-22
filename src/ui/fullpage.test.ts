@@ -453,6 +453,70 @@ describe('clearPageTranslation', () => {
   });
 });
 
+/** Found on real pages by `eval/realsites`. */
+describe('putting a translation where the page left no room for one', () => {
+  /** jsdom lays nothing out, so say how tall a box is and what it holds. */
+  const box = (id: string, height: number, holds: () => number): void => {
+    const element = document.getElementById(id);
+    if (!element) throw new Error(`no #${id}`);
+    Object.defineProperty(element, 'clientHeight', { get: () => height });
+    Object.defineProperty(element, 'scrollHeight', { get: holds });
+  };
+  const added = (): boolean =>
+    document.querySelector(`.${BILINGUAL_CLASS}`) !== null;
+
+  it('puts a paragraph with no element in place and takes it out again', async () => {
+    document.body.innerHTML =
+      '<div id="c">The first paragraph of a comment.<p>The second paragraph of it.</p></div>';
+    const before = document.body.innerHTML;
+    await translatePage(document, deps());
+    expect(document.getElementById('c')?.textContent).toBe(
+      'The first paragraph of a comment.[zh] The first paragraph of a comment.' +
+        'The second paragraph of it.[zh] The second paragraph of it.',
+    );
+    clearPageTranslation(document);
+    document.getElementById('oit-page-progress')?.remove();
+    expect(document.body.innerHTML).toBe(before);
+  });
+
+  it('opens a card that is too low for the translation, and closes it on undo', async () => {
+    document.body.innerHTML =
+      '<div id="card" style="overflow-y: hidden; height: 40px;"><p>The teaser on a card of fixed height.</p></div>';
+    box('card', 40, () => (added() ? 80 : 40));
+    await translatePage(document, deps());
+    const card = document.getElementById('card');
+    expect(card?.style.height).toBe('auto');
+    clearPageTranslation(document);
+    expect(card?.getAttribute('style')).toBe(
+      'overflow-y: hidden; height: 40px;',
+    );
+    expect(card?.attributes).toHaveLength(2);
+  });
+
+  it('leaves a box the page had already folded', async () => {
+    document.body.innerHTML =
+      '<div id="card" style="overflow-y: hidden; height: 40px;"><p>The start of a text behind "read more".</p></div>';
+    box('card', 40, () => (added() ? 440 : 400));
+    await translatePage(document, deps());
+    expect(document.getElementById('card')?.style.height).toBe('40px');
+  });
+
+  it('styles a translation inside a web component', async () => {
+    document.body.innerHTML = '<div id="host"></div>';
+    const shadow = document
+      .getElementById('host')
+      ?.attachShadow({ mode: 'open' });
+    if (!shadow) throw new Error('no shadow root');
+    shadow.innerHTML = '<p>A dialog inside a web component.</p>';
+    await translatePage(document, deps());
+    const rules = shadow.querySelector('style')?.textContent ?? '';
+    expect(rules).toContain(`.${BILINGUAL_CLASS} {`);
+    expect(rules).toContain(":host-context(html[data-oit-display='trans");
+    clearPageTranslation(document);
+    expect(shadow.innerHTML).toBe('<p>A dialog inside a web component.</p>');
+  });
+});
+
 describe('togglePageTranslation', () => {
   it('translates, then undoes, on successive calls', async () => {
     await togglePageTranslation(document, deps());
@@ -987,6 +1051,25 @@ describe('keeping a page translated', () => {
   afterEach(() => {
     delete (window as unknown as { IntersectionObserver?: unknown })
       .IntersectionObserver;
+  });
+
+  it('looks again at a page that never stops changing', async () => {
+    // A ticker writes more often than the rescan waits. Restarting that wait
+    // on every write meant the new text was never found.
+    document.body.innerHTML =
+      '<p>A paragraph the reader can see right now.</p><b id="ticker"></b>';
+    const seen: string[] = [];
+    await translatePage(document, deps({ translate: spy(seen) }));
+    document.body.insertAdjacentHTML(
+      'beforeend',
+      '<p>A paragraph that arrived later on.</p>',
+    );
+    for (let tick = 0; tick < 30; tick++) {
+      const ticker = document.getElementById('ticker');
+      if (ticker) ticker.textContent = String(tick);
+      await settle(100);
+    }
+    expect(seen).toContain('A paragraph that arrived later on.');
   });
 
   it('translates what the reader can see and defers the rest', async () => {

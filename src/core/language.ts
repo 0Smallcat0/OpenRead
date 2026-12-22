@@ -71,6 +71,13 @@ export function detectScripts(text: string): ScriptFlags {
   return { hasChinese, hasJapanese, hasKorean, isLatin };
 }
 
+/** Is this Japanese or Korean that uses Chinese characters? */
+function isMostlyOtherScript(text: string): boolean {
+  const han = (text.match(/[一-龥]/g) ?? []).length;
+  const other = (text.match(/[぀-ヿ가-힯]/g) ?? []).length;
+  return other > 0 && other / (han + other) >= 0.08;
+}
+
 /**
  * Decide whether we can skip the AI entirely because the source is already in
  * the target language/script. Deliberately conservative: when Simplified and
@@ -85,7 +92,13 @@ export function shouldBypassAI(text: string, targetLang: string): boolean {
   const { hasChinese, hasJapanese, hasKorean } = detectScripts(sample);
   const target = targetLang.toLowerCase();
 
-  if (hasChinese) {
+  // Kanji are Chinese characters, and Japanese still writes many of them the
+  // Traditional way: 語, 東, 車. Asking only "is there a Traditional
+  // character" therefore called two thirds of the paragraphs on a Japanese page
+  // Traditional Chinese already, and left them untranslated without a word.
+  // Kana or Hangul in any number decides it first; a stray の in a Chinese
+  // sentence does not.
+  if (hasChinese && !isMostlyOtherScript(sample)) {
     const script = detectChineseScript(sample);
     if (
       target.includes('traditional') ||

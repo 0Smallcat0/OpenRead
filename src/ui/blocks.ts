@@ -31,10 +31,13 @@ export const BLOCK_SELECTOR =
  * asked to translate a code sample will cheerfully translate the identifiers;
  * the form controls because their text is user data; `[translate="no"]` and
  * `.notranslate` because the page has explicitly asked, and honouring that is
- * the difference between a tool and a nuisance.
+ * the difference between a tool and a nuisance. `rt` because it is how the
+ * word before it is pronounced: read as text, `東京` with its ruby becomes
+ * `東京とうきょう`, and the translator is handed every such word twice.
  */
-const SKIP_WITHIN =
-  'script, style, noscript, code, pre, kbd, samp, svg, math, textarea, select, option, [contenteditable="true"], [translate="no"], .notranslate';
+const NOT_TEXT =
+  'script, style, noscript, code, pre, kbd, samp, svg, math, textarea, select, option, [contenteditable="true"], rt, rp';
+const SKIP_WITHIN = `${NOT_TEXT}, [translate="no"], .notranslate`;
 
 /**
  * Navigational chrome. Not "probably not worth translating" — actively wrong
@@ -45,7 +48,60 @@ const SKIP_WITHIN =
  * "View history" while the reader waited on paragraph one.
  */
 const NAVIGATION =
-  'nav, header, footer, aside, [role="navigation"], [role="banner"], [role="contentinfo"], [role="complementary"], [role="search"], .toc, #toc, .navbox, .sidebar';
+  'nav, footer, [role="navigation"], [role="banner"], [role="contentinfo"], [role="search"], .toc, #toc, .navbox, .sidebar';
+
+/**
+ * Chrome at the edge of a page, content inside an article.
+ *
+ * `<header>` around a whole page holds the menu; inside an `<article>` it holds
+ * the headline and the standfirst, which are the two sentences a reader most
+ * wants. `<aside>` is the same: a rail of links beside the page, a note or a
+ * warning within the text of it.
+ */
+const SIDEBAR = 'aside, [role="complementary"]';
+const EDGE_OR_CONTENT: [selector: string, within: string][] = [
+  ['header', 'article, main, [role="main"]'],
+  [SIDEBAR, 'article, main, [role="main"]'],
+];
+
+function isNavigation(element: Element): boolean {
+  if (element.matches(NAVIGATION)) return true;
+  return EDGE_OR_CONTENT.some(
+    ([selector, within]) =>
+      element.matches(selector) && !element.parentElement?.closest(within),
+  );
+}
+
+function isWithinNavigation(element: Element | null): boolean {
+  for (let at = element; at; at = at.parentElement) {
+    if (isNavigation(at)) return true;
+  }
+  return false;
+}
+
+/**
+ * A page that says no as a whole and yes to its content.
+ *
+ * Mastodon marks the entire app `notranslate`, so that translators keep off
+ * its buttons, and every post `translate`. Reading only the outer mark, a
+ * timeline of posts was "Nothing to translate on this page".
+ */
+const DECLINED = '[translate="no"], .notranslate';
+const INVITED = '[translate="yes"], .translate';
+
+/** Labels on controls. A second line in a button breaks the button. */
+const CONTROLS =
+  'button, label, input, [role="button"], [role="tab"], [role="menu"], [role="menuitem"], [role="option"], [role="switch"], [role="checkbox"], [role="tooltip"], [role="listbox"]';
+
+/**
+ * A card a reader can click is written `<a role="button">` with a headline and
+ * a paragraph in it. That is text to read, whatever it does when pressed.
+ */
+function isControl(element: Element): boolean {
+  if (!element.matches(CONTROLS)) return false;
+  if (element.matches('button, label, input')) return true;
+  return (element.textContent ?? '').trim().length < 80;
+}
 
 /**
  * Citations and reference lists.
@@ -80,7 +136,7 @@ const CONTENT_ROOT = 'main, [role="main"], article';
  * page growing new text and scheduled a full re-collection of it.
  */
 export const OWN_UI =
-  '#oit-translate-panel, #oit-translate-icon, .oit-bilingual, #oit-page-progress, .oit-pdf-translation';
+  '#oit-translate-panel, #oit-translate-icon, .oit-bilingual, #oit-page-progress, .oit-pdf-translation, .oit-run';
 
 /** Marks a block whose translation has already been appended. */
 export const TRANSLATED_ATTR = 'data-oit-translated';
@@ -93,6 +149,30 @@ export const TRANSLATED_ATTR = 'data-oit-translated';
  * from `fullpage.ts`, which is where callers have always imported it from.
  */
 export const BILINGUAL_CLASS = 'oit-bilingual';
+
+/** Wraps a block's own text in translation-only mode. See `fullpage.ts`. */
+export const ORIGINAL_CLASS = 'oit-original';
+
+/**
+ * Stands for a paragraph that has no element of its own.
+ *
+ * `<div>First paragraph<p>Second</p></div>` is how Hacker News writes every
+ * comment, and a page typed with `<br><br>` between paragraphs is one element
+ * from top to bottom. There is no node to append a translation to, and
+ * wrapping the text in one would move nodes the page's own scripts hold — in a
+ * React app, a crash on its next render. So an empty span goes in after the
+ * paragraph's last node, the translation goes in the span, and undo takes the
+ * span out again with nothing else having moved.
+ */
+export const RUN_CLASS = 'oit-run';
+
+/** The nodes a run's marker stands for. Weak: the page owns them. */
+const runNodes = new WeakMap<Element, Node[]>();
+
+/** What a block's text is read from: a run's nodes, or its own children. */
+export function contentNodes(block: Element): Node[] {
+  return runNodes.get(block) ?? Array.from(block.childNodes);
+}
 
 /**
  * Shorter than this is almost always chrome — "Home", "12", "Read more" — and
@@ -161,9 +241,9 @@ export function protectedText(element: Element): ProtectedText {
   const indices: number[] = [];
   let next = 0;
 
-  const walk = (node: Element): string => {
+  const walk = (nodes: Node[]): string => {
     let out = '';
-    for (const child of Array.from(node.childNodes)) {
+    for (const child of nodes) {
       if (child.nodeType === 3) {
         out += child.nodeValue ?? '';
         continue;
@@ -194,12 +274,12 @@ export function protectedText(element: Element): ProtectedText {
       ) {
         continue;
       }
-      out += walk(el);
+      out += el.tagName === 'BR' ? ' ' : walk(Array.from(el.childNodes));
     }
     return out;
   };
 
-  const text = walk(element);
+  const text = walk(contentNodes(element));
   // A block that is only code has nothing left to translate, and a lone
   // placeholder has no language for the engine to detect.
   if (
@@ -212,8 +292,12 @@ export function protectedText(element: Element): ProtectedText {
 }
 
 export function visibleText(element: Element): string {
+  return textOf(contentNodes(element));
+}
+
+function textOf(nodes: Node[]): string {
   let out = '';
-  for (const node of Array.from(element.childNodes)) {
+  for (const node of nodes) {
     // 3 = TEXT_NODE, 1 = ELEMENT_NODE. Numeric because `Node` is a DOM global
     // and this file is read in environments that do not define it.
     if (node.nodeType === 3) {
@@ -232,7 +316,9 @@ export function visibleText(element: Element): string {
       ) {
         continue;
       }
-      out += visibleText(child);
+      // A line break is where two words meet: without a space they become one.
+      out +=
+        child.tagName === 'BR' ? ' ' : textOf(Array.from(child.childNodes));
     }
   }
   return out;
@@ -245,6 +331,11 @@ export function hasTranslatableText(text: string): boolean {
   // A block of digits, punctuation, or emoji has nothing to translate but
   // would still cost a round trip and come back mangled.
   if (!/\p{L}/u.test(trimmed)) return false;
+  // Coordinates, a date, a score: more digits than letters is a reading, and
+  // reads the same in any language.
+  const digits = (trimmed.match(/\p{Nd}/gu) ?? []).length;
+  if (digits > 0 && digits >= (trimmed.match(/\p{L}/gu) ?? []).length)
+    return false;
 
   // Measure what is left once the addresses are removed. A sentence that
   // merely mentions a URL keeps its prose and stays; a cell that is only a URL
@@ -265,6 +356,99 @@ export interface CollectOptions {
   isVisible: (element: HTMLElement) => boolean;
   /** Skip blocks already in the target language (the same check selection uses). */
   shouldSkipText?: (text: string) => boolean;
+  /**
+   * Put a marker in the page for each paragraph with no element of its own.
+   *
+   * Only a run that is about to translate wants that. Without it such a
+   * paragraph is reported as the element it sits in, which is enough to count.
+   */
+  markRuns?: boolean;
+}
+
+/** Longer than this in one element, and its line breaks separate paragraphs. */
+const LONG_RUN_CHARS = 700;
+
+/** Ideographs and kana carry a sentence in a third of the characters. */
+const DENSE_SCRIPT =
+  /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Hangul}\p{Script=Thai}]/gu;
+
+/**
+ * Does text in an element that is not a paragraph read like one?
+ *
+ * A `<p>` says what it is. A `<div>` says nothing, and most of the ones holding
+ * text directly are a name, a date, a price or a count. Four words, or ten
+ * characters of a script that writes no spaces, is where sentences begin.
+ */
+function readsLikeProse(text: string, nodes: Node[]): boolean {
+  const trimmed = text.trim();
+  const dense = (trimmed.match(DENSE_SCRIPT) ?? []).length;
+  if (dense < 10) {
+    if (trimmed.length < 24) return false;
+    if (trimmed.split(/\s+/).length < 4) return false;
+  }
+  return !isLinkRow(trimmed, nodes);
+}
+
+function isAllLinks(nodes: Node[]): boolean {
+  return nodes.every(
+    (node) =>
+      node.nodeName === 'A' ||
+      !(node.textContent ?? '').trim() ||
+      (node.nodeType === 1 && isAllLinks(Array.from(node.childNodes))),
+  );
+}
+
+/** Long enough to be one, or closed like one: a menu entry is neither. */
+function isSentence(text: string): boolean {
+  const trimmed = text.trim();
+  return trimmed.length >= 40 || /[.!?。！？…]["'”’」』)）]*$/u.test(trimmed);
+}
+
+/** `parent | next | favorite`: controls that happen to be written as text. */
+function isLinkRow(text: string, nodes: Node[]): boolean {
+  if (text.length > 160) return false;
+  const links: Element[] = [];
+  for (const node of nodes) {
+    if (node.nodeType !== 1) continue;
+    const element = node as Element;
+    if (element.tagName === 'A') links.push(element);
+    links.push(...Array.from(element.querySelectorAll('a')));
+  }
+  if (links.length < 3) return false;
+  const total = links.reduce(
+    (sum, link) => sum + (link.textContent ?? '').trim().length,
+    0,
+  );
+  return total / links.length < 14;
+}
+
+/** Always a box of their own, so the common tags cost no style lookup. */
+const KNOWN_BLOCKS = new Set(
+  'P LI H1 H2 H3 H4 H5 H6 BLOCKQUOTE DD DT DL UL OL FIGCAPTION FIGURE TD TH TR TBODY THEAD TFOOT TABLE SUMMARY DETAILS PRE HR'.split(
+    ' ',
+  ),
+);
+const KNOWN_INLINE = new Set(
+  'A ABBR B BDI BDO BIG CITE CODE DEL DFN EM FONT I IMG INS KBD MARK Q RUBY RB RT RP S SAMP SMALL STRONG SUB SUP TIME TT U VAR WBR'.split(
+    ' ',
+  ),
+);
+
+type Flow = 'inline' | 'block' | 'hidden';
+
+function flowOf(element: Element): Flow {
+  if (KNOWN_BLOCKS.has(element.tagName)) return 'block';
+  const display =
+    element.ownerDocument.defaultView?.getComputedStyle(element).display ?? '';
+  if (display === 'none') return 'hidden';
+  if (display === 'inline' || display === '') return 'inline';
+  if (display.startsWith('ruby')) return 'inline';
+  if (display.startsWith('inline-')) {
+    return KNOWN_INLINE.has(element.tagName) || element.tagName === 'SPAN'
+      ? 'inline'
+      : 'block';
+  }
+  return 'block';
 }
 
 /**
@@ -272,18 +456,76 @@ export interface CollectOptions {
  *
  * Document order matters: a page fills from the top, which is where the reader
  * is looking, so the first translations to arrive are the ones being waited on.
+ *
+ * One walk down the tree, cutting it where a reader sees a paragraph end: at
+ * every box, and at a blank line made of `<br>`. This used to be a query for
+ * the elements that mean "paragraph" (`BLOCK_SELECTOR`), and on 40 real pages
+ * that missed most of the text on eleven of them — feeds, comment threads and
+ * news fronts write in `<div>`. See `eval/realsites`.
  */
 export function collectBlocks(
   root: ParentNode,
-  { isVisible, shouldSkipText }: CollectOptions,
+  options: CollectOptions,
 ): HTMLElement[] {
   const scope = contentRoot(root);
-  const candidates = Array.from(
-    scope.querySelectorAll<HTMLElement>(BLOCK_SELECTOR),
-  );
+  const out = collectWithin(scope, options, null);
+  // Then what the page says outside its main region, if it says it in
+  // sentences: a notice, a teaser, the comments a site keeps beside `<main>`.
+  // Left alone it reads as a translator that gave up half way. The menus and
+  // account links that scoping exists to avoid are not sentences, and this
+  // comes second so the article still does not wait for it.
+  if (scope !== root) {
+    out.push(...collectWithin(root, options, scope as Element));
+  }
+  return out;
+}
 
-  const kept = candidates.filter((element) => {
-    if (element.hasAttribute(TRANSLATED_ATTR)) {
+function collectWithin(
+  scope: ParentNode,
+  options: CollectOptions,
+  /** Already collected; everything else is held to a stricter test. */
+  except: Element | null,
+): HTMLElement[] {
+  const { isVisible, shouldSkipText, markRuns } = options;
+  const out: HTMLElement[] = [];
+
+  const start = scope.nodeType === 1 ? (scope as Element) : null;
+  if (
+    start &&
+    (start.closest(NOT_TEXT) ||
+      start.closest(CITATIONS) ||
+      start.closest(OWN_UI) ||
+      isWithinNavigation(start))
+  ) {
+    return out;
+  }
+
+  /** Is this block, whose text we have, one to translate? */
+  const wanted = (text: string, visible: () => boolean): boolean =>
+    hasTranslatableText(text) && !shouldSkipText?.(text) && visible();
+
+  const inlineCache = new Map<Element, boolean>();
+  /** Inline all the way down, so it is part of the sentence around it. */
+  const isPhrase = (element: Element): boolean => {
+    const known = inlineCache.get(element);
+    if (known !== undefined) return known;
+    const answer =
+      flowOf(element) === 'inline' &&
+      !element.shadowRoot &&
+      Array.from(element.children).every(
+        (child) =>
+          child.matches(OWN_UI) ||
+          child.matches(SKIP_WITHIN) ||
+          flowOf(child) === 'hidden' ||
+          isPhrase(child),
+      );
+    inlineCache.set(element, answer);
+    return answer;
+  };
+
+  const walk = (container: Element): void => {
+    const own = container as HTMLElement;
+    if (own.hasAttribute?.(TRANSLATED_ATTR)) {
       // The marker claims a translation is appended below this block. React
       // and Vue reconcile a route change by reusing the element and writing
       // new text into it, which destroys the appended node and leaves the
@@ -300,30 +542,160 @@ export function collectBlocks(
       // child's, and `:scope` inside a shadow root is not something to depend
       // on — jsdom answers it wrong, and a selector that quietly means
       // something else in one tree is a bad foundation for a skip rule.
-      const own = Array.from(element.children).some((child) =>
-        child.classList.contains(BILINGUAL_CLASS),
-      );
-      if (own) return false;
-      element.removeAttribute(TRANSLATED_ATTR);
+      if (carriesTranslation(own)) return;
+      own.removeAttribute(TRANSLATED_ATTR);
     }
-    if (element.closest(SKIP_WITHIN)) return false;
-    if (element.closest(NAVIGATION)) return false;
-    if (element.closest(CITATIONS)) return false;
-    if (element.closest(OWN_UI)) return false;
 
-    // Leaf-most wins. A `li` wrapping a `p` would otherwise be translated
-    // once as itself and once as its child — twice the cost, and the page
-    // shows the same translation twice.
-    if (element.querySelector(BLOCK_SELECTOR)) return false;
+    interface Run {
+      nodes: Node[];
+      /** A marker from an earlier pass, already standing after these nodes. */
+      marker: HTMLElement | null;
+    }
+    /** This element's own paragraphs, and the elements between them, in order. */
+    const parts: (Run | Element)[] = [];
+    let nodes: Node[] = [];
+    let breaks = 0;
 
-    if (!hasTranslatableText(visibleText(element))) return false;
-    if (!isVisible(element)) return false;
-    return true;
-  });
+    const cut = (marker: HTMLElement | null = null): void => {
+      const said = textOf(nodes);
+      if (said.trim()) {
+        // Still a screenful between blank lines, so a line is a paragraph
+        // here: how a novel on Aozora Bunko is typed, 200 of them in one div.
+        const lines =
+          marker || said.length <= LONG_RUN_CHARS ? [nodes] : splitLines(nodes);
+        for (const line of lines) parts.push({ nodes: line, marker });
+      } else if (marker) {
+        // The page took the text away and left our marker standing for nothing.
+        marker.remove();
+      }
+      nodes = [];
+      breaks = 0;
+    };
 
-  const here = shouldSkipText
-    ? kept.filter((element) => !shouldSkipText(visibleText(element)))
-    : kept;
+    const children = Array.from(container.childNodes);
+    // A paragraph that says it is one keeps its line breaks: a verse, an
+    // address. Past a screenful it is a whole text typed into one element.
+    const breaksToCut =
+      container.matches(BLOCK_SELECTOR) &&
+      textOf(children).length <= LONG_RUN_CHARS
+        ? Infinity
+        : 2;
+
+    for (const child of children) {
+      if (child.nodeType === 3) {
+        if ((child.nodeValue ?? '').trim()) breaks = 0;
+        nodes.push(child);
+        continue;
+      }
+      if (child.nodeType !== 1) continue;
+      const element = child as HTMLElement;
+      if (element.classList.contains(RUN_CLASS)) {
+        cut(element);
+        continue;
+      }
+      if (element.classList.contains(ORIGINAL_CLASS)) {
+        nodes.push(element);
+        continue;
+      }
+      if (element.matches(OWN_UI) || element.matches('script, style, noscript'))
+        continue;
+      if (element.tagName === 'BR') {
+        nodes.push(element);
+        breaks++;
+        if (breaks >= breaksToCut) {
+          // The blank line stays outside, so a translation lands above it.
+          while (nodes.length > 0 && isBlank(nodes[nodes.length - 1])) {
+            nodes.pop();
+          }
+          cut();
+        }
+        continue;
+      }
+      const flow = flowOf(element);
+      if (flow === 'hidden') continue;
+      if (flow === 'inline' && isPhrase(element)) {
+        breaks = 0;
+        nodes.push(element);
+        continue;
+      }
+      cut();
+      parts.push(element);
+    }
+    cut();
+
+    const alone = parts.length === 1;
+    // Asked once per element, not once per paragraph in it: the question makes
+    // the browser lay the page out again after every marker added. A novel with
+    // 1,975 of them in one `<div>` spent the better part of a minute on that.
+    let shown: boolean | undefined;
+    const visible = (): boolean => (shown ??= isVisible(own));
+    for (const part of parts) {
+      if ('nodeType' in part) {
+        enter(part);
+        continue;
+      }
+      const text = textOf(part.nodes);
+      const said = !except && container.matches(BLOCK_SELECTOR);
+      if (!said && !readsLikeProse(text, part.nodes)) continue;
+      if (except && !isSentence(text)) continue;
+      // A sidebar is mostly a list of other pages' titles, some of them long.
+      if (except && isAllLinks(part.nodes) && container.closest(SIDEBAR))
+        continue;
+      if (alone && !part.marker) {
+        if (wanted(text, visible)) out.push(own);
+        continue;
+      }
+      if (part.marker) {
+        runNodes.set(part.marker, part.nodes);
+        if (part.marker.hasAttribute(TRANSLATED_ATTR)) {
+          if (carriesTranslation(part.marker)) continue;
+          part.marker.removeAttribute(TRANSLATED_ATTR);
+        }
+        if (wanted(text, visible)) out.push(part.marker);
+        continue;
+      }
+      if (!wanted(text, visible)) continue;
+      if (!markRuns) {
+        if (!out.includes(own)) out.push(own);
+        continue;
+      }
+      const marker = container.ownerDocument.createElement('span');
+      marker.className = RUN_CLASS;
+      const last = part.nodes[part.nodes.length - 1];
+      container.insertBefore(marker, last?.nextSibling ?? null);
+      runNodes.set(marker, part.nodes);
+      out.push(marker);
+    }
+  };
+
+  /** Walk an element, unless what it is says there is nothing to read in it. */
+  function enter(element: Element): void {
+    if (
+      element === except ||
+      element.matches(NOT_TEXT) ||
+      element.matches(CITATIONS) ||
+      isControl(element) ||
+      element.matches(OWN_UI) ||
+      (isNavigation(element) && !(except && element.matches(SIDEBAR))) ||
+      flowOf(element) === 'hidden'
+    ) {
+      return;
+    }
+    if (element.matches(DECLINED) && !element.matches(INVITED)) {
+      const invited = Array.from(element.querySelectorAll(INVITED));
+      for (const one of invited) {
+        if (invited.some((other) => other !== one && other.contains(one)))
+          continue;
+        if (one.closest(NOT_TEXT) || isWithinNavigation(one)) continue;
+        enter(one);
+      }
+      return;
+    }
+    walk(element);
+  }
+
+  if (start) enter(start);
+  else for (const child of Array.from(scope.children)) enter(child);
 
   // A web component keeps its text in a shadow root, and `querySelectorAll`
   // does not go in. Measured on a page with two paragraphs inside an open
@@ -338,9 +710,36 @@ export function collectBlocks(
   //
   // Open roots only. A closed one is closed to us as much as to the page.
   for (const shadow of openShadowRoots(scope)) {
-    here.push(...collectBlocks(shadow, { isVisible, shouldSkipText }));
+    if (except?.contains(shadow.host)) continue;
+    out.push(...collectBlocks(shadow, options));
   }
-  return here;
+  return out;
+}
+
+function carriesTranslation(block: Element): boolean {
+  return Array.from(block.children).some((child) =>
+    child.classList.contains(BILINGUAL_CLASS),
+  );
+}
+
+function isBlank(node: Node | undefined): boolean {
+  if (!node) return false;
+  if (node.nodeName === 'BR') return true;
+  return node.nodeType === 3 && !(node.nodeValue ?? '').trim();
+}
+
+function splitLines(nodes: Node[]): Node[][] {
+  const lines: Node[][] = [[]];
+  for (const node of nodes) {
+    if (node.nodeName === 'BR') lines.push([]);
+    else lines[lines.length - 1]?.push(node);
+  }
+  return lines.filter((line) => textOf(line).trim());
+}
+
+/** Take every run marker out of the page again. */
+export function removeRunMarkers(root: ParentNode): void {
+  for (const marker of queryDeep(root, `.${RUN_CLASS}`)) marker.remove();
 }
 
 /**
@@ -382,7 +781,40 @@ export function queryDeep<T extends Element>(
  * with no such landmark — example.com, most hand-written HTML — is unaffected.
  */
 export function contentRoot(root: ParentNode): ParentNode {
-  return root.querySelector<HTMLElement>(CONTENT_ROOT) ?? root;
+  const landmarks = Array.from(
+    root.querySelectorAll<HTMLElement>(CONTENT_ROOT),
+  );
+  const outermost = landmarks.filter(
+    (one) => !landmarks.some((other) => other !== one && other.contains(one)),
+  );
+  // One, or it is not a landmark. A front page or a feed is a row of
+  // `<article>`s, and taking the first of them translated one teaser and
+  // reported the page done.
+  const only = outermost.length === 1 ? outermost[0] : undefined;
+  if (!only) return root;
+  // An `<article>` is a promise about itself, not about the rest of the page:
+  // a promoted story in a page of `<div>`s is one too. So it has to hold most
+  // of the text. `<main>` says outright that it is the content — but some
+  // pages ship an empty one and render beside it.
+  const inside = proseLength(only);
+  const share = only.tagName === 'ARTICLE' ? 0.5 : 0.1;
+  return inside >= proseLength(root) * share ? only : root;
+}
+
+/** How much text sits in `root` outside its menus, near enough to compare. */
+function proseLength(root: ParentNode): number {
+  let length = 0;
+  for (const element of Array.from(
+    root.querySelectorAll('p, h1, h2, h3, li, td, dd, blockquote, div, span'),
+  )) {
+    for (const node of Array.from(element.childNodes)) {
+      const text = node.nodeType === 3 ? (node.nodeValue ?? '').trim() : '';
+      if (text.length >= MIN_BLOCK_CHARS && !isWithinNavigation(element)) {
+        length += text.length;
+      }
+    }
+  }
+  return length;
 }
 
 /**
@@ -393,7 +825,15 @@ export function contentRoot(root: ParentNode): ParentNode {
  * while being perfectly visible, so they fall through to the rect.
  */
 export function isElementVisible(element: HTMLElement): boolean {
-  if (element.offsetParent !== null) return true;
   const rect = element.getBoundingClientRect();
+  // Laid out, and squeezed into a pixel: the usual way to write something for
+  // screen readers only. Translating it is a round trip nobody will see.
+  if (
+    rect.width > 0 &&
+    rect.height > 0 &&
+    Math.min(rect.width, rect.height) <= 2
+  )
+    return false;
+  if (element.offsetParent !== null) return true;
   return rect.width > 0 && rect.height > 0;
 }
