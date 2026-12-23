@@ -258,6 +258,8 @@ export async function renderChapter(
     element.removeAttribute('poster');
     // `<table background>` and `<td background>`: obsolete, and still fetched.
     element.removeAttribute('background');
+    // `<a ping>` posts to a host of the book's choosing when clicked.
+    element.removeAttribute('ping');
 
     if (element.localName === 'a') rewriteLink(element, chapterPath);
 
