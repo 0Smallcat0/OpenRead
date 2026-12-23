@@ -1468,3 +1468,30 @@ describe('a step before the request that never answers', () => {
     expect(mocks.translateStream).not.toHaveBeenCalled();
   });
 });
+
+describe('built-in stays on the machine', () => {
+  async function ask(baseUrl: string): Promise<FakePort> {
+    mocks.loadSettings.mockResolvedValue({ engine: 'builtin', baseUrl });
+    const port = new FakePort('stream-translate');
+    registered.onConnect(port);
+    port.send({
+      type: 'START_STREAM',
+      text: 'My contract, not for anybody else.',
+      targetLang: 'Traditional Chinese',
+      model: 'qwen3:latest',
+    });
+    await settle();
+    return port;
+  }
+
+  it('does not fall back to an Ollama server somewhere else', async () => {
+    const port = await ask('http://192.168.1.20:11434');
+    expect(mocks.translateStream).not.toHaveBeenCalled();
+    expect(port.posted.at(-1)).toMatchObject({ status: 'error' });
+  });
+
+  it('still falls back to Ollama on this computer', async () => {
+    await ask('http://127.0.0.1:11434');
+    expect(mocks.translateStream).toHaveBeenCalled();
+  });
+});
