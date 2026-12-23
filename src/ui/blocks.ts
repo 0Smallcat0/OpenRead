@@ -17,6 +17,14 @@ import {
   tokenFor,
   type ProtectedText,
 } from '../core/glossary';
+import {
+  DRAFTING,
+  isDraftDocument,
+  ownTextUnseen,
+  styleOf,
+  subtreeUnseen,
+  unseenByAncestry,
+} from './unseen';
 
 /**
  * Leaf-level containers of prose. Deliberately not `div` or `span`: those
@@ -35,8 +43,7 @@ export const BLOCK_SELECTOR =
  * word before it is pronounced: read as text, `東京` with its ruby becomes
  * `東京とうきょう`, and the translator is handed every such word twice.
  */
-const NOT_TEXT =
-  'script, style, noscript, code, pre, kbd, samp, svg, math, textarea, select, option, [contenteditable="true"], rt, rp';
+const NOT_TEXT = `script, style, noscript, code, pre, kbd, samp, svg, math, option, rt, rp, ${DRAFTING}`;
 const SKIP_WITHIN = `${NOT_TEXT}, [translate="no"], .notranslate`;
 
 /**
@@ -245,11 +252,12 @@ export function protectedText(element: Element): ProtectedText {
     let out = '';
     for (const child of nodes) {
       if (child.nodeType === 3) {
-        out += child.nodeValue ?? '';
+        if (isSeenText(child)) out += child.nodeValue ?? '';
         continue;
       }
       if (child.nodeType !== 1) continue;
       const el = child as Element;
+      if (isUnseenElement(el)) continue;
       // Before the skip list, not after: `code`, `kbd` and `samp` are *in*
       // that list, which is how the code came to be missing from the
       // translation in the first place. Dropping it from what is sent and
@@ -301,10 +309,11 @@ function textOf(nodes: Node[]): string {
     // 3 = TEXT_NODE, 1 = ELEMENT_NODE. Numeric because `Node` is a DOM global
     // and this file is read in environments that do not define it.
     if (node.nodeType === 3) {
-      out += node.nodeValue ?? '';
+      if (isSeenText(node)) out += node.nodeValue ?? '';
     } else if (node.nodeType === 1) {
       const child = node as Element;
       if (
+        isUnseenElement(child) ||
         child.matches(SKIP_WITHIN) ||
         child.matches(OWN_UI) ||
         // Citations are excluded here as well as by `closest` above, because
@@ -322,6 +331,34 @@ function textOf(nodes: Node[]): string {
     }
   }
   return out;
+}
+
+function isSeenText(node: Node): boolean {
+  const owner = node.parentElement;
+  // Our own translation-only mode hides the original; it is still the text.
+  return (
+    !owner || !!owner.closest(`.${ORIGINAL_CLASS}`) || !ownTextUnseen(owner)
+  );
+}
+
+function isUnseenElement(element: Element): boolean {
+  return !element.classList.contains(ORIGINAL_CLASS) && subtreeUnseen(element);
+}
+
+/**
+ * May this block's text go to a translator now? Asked again at the moment of
+ * sending: a queued paragraph can have been folded away, or turned into an
+ * editor, since it was collected.
+ */
+export function maySend(block: Element): boolean {
+  // A run's marker is an empty span, which pages hide with `span:empty`.
+  const at = block.classList.contains(RUN_CLASS) ? block.parentElement : block;
+  return (
+    !!at &&
+    !isDraftDocument(at.ownerDocument) &&
+    !at.closest(NOT_TEXT) &&
+    !unseenByAncestry(at)
+  );
 }
 
 /** Does this text contain anything a translator could act on? */
@@ -437,11 +474,13 @@ const KNOWN_INLINE = new Set(
 type Flow = 'inline' | 'block' | 'hidden';
 
 function flowOf(element: Element): Flow {
+  if (isUnseenElement(element)) return 'hidden';
   if (KNOWN_BLOCKS.has(element.tagName)) return 'block';
-  const display =
-    element.ownerDocument.defaultView?.getComputedStyle(element).display ?? '';
-  if (display === 'none') return 'hidden';
-  if (display === 'inline' || display === '') return 'inline';
+  const display = styleOf(element)?.display ?? '';
+  // `contents` has no box of its own, and MathML's `math` is inline: cutting at
+  // either sends half a sentence and leaves the other half.
+  if (['inline', '', 'contents', 'math', 'inline math'].includes(display))
+    return 'inline';
   if (display.startsWith('ruby')) return 'inline';
   if (display.startsWith('inline-')) {
     return KNOWN_INLINE.has(element.tagName) || element.tagName === 'SPAN'
@@ -490,6 +529,7 @@ function collectWithin(
   const out: HTMLElement[] = [];
 
   const start = scope.nodeType === 1 ? (scope as Element) : null;
+  if (start && isDraftDocument(start.ownerDocument)) return out;
   if (
     start &&
     (start.closest(NOT_TEXT) ||
@@ -613,7 +653,16 @@ function collectWithin(
       }
       const flow = flowOf(element);
       if (flow === 'hidden') continue;
-      if (flow === 'inline' && isPhrase(element)) {
+      // A button in the middle of a sentence ("Press the Save button to…") is
+      // part of the sentence. A row of buttons with no words around it is not.
+      const inSentence =
+        container.matches(BLOCK_SELECTOR) &&
+        element.matches('button, label') &&
+        hasOwnText(container) &&
+        Array.from(element.children).every(
+          (child) => child.matches(SKIP_WITHIN) || isPhrase(child),
+        );
+      if ((flow === 'inline' && isPhrase(element)) || inSentence) {
         breaks = 0;
         nodes.push(element);
         continue;
@@ -711,9 +760,16 @@ function collectWithin(
   // Open roots only. A closed one is closed to us as much as to the page.
   for (const shadow of openShadowRoots(scope)) {
     if (except?.contains(shadow.host)) continue;
+    if (shadow.host.closest(NOT_TEXT)) continue;
     out.push(...collectBlocks(shadow, options));
   }
   return out;
+}
+
+function hasOwnText(element: Element): boolean {
+  return Array.from(element.childNodes).some(
+    (node) => node.nodeType === 3 && /\p{L}/u.test(node.nodeValue ?? ''),
+  );
 }
 
 function carriesTranslation(block: Element): boolean {
@@ -825,6 +881,15 @@ function proseLength(root: ParentNode): number {
  * while being perfectly visible, so they fall through to the rect.
  */
 export function isElementVisible(element: HTMLElement): boolean {
+  const display =
+    element.ownerDocument.defaultView?.getComputedStyle(element).display;
+  // No box of its own to measure: it is as visible as what holds it.
+  if (display === 'contents' && element.parentElement) {
+    return isElementVisible(element.parentElement);
+  }
+  if (unseenByAncestry(element)) return false;
+  // Also covers what style alone does not say: a child no slot picked up.
+  if (element.checkVisibility?.() === false) return false;
   const rect = element.getBoundingClientRect();
   // Laid out, and squeezed into a pixel: the usual way to write something for
   // screen readers only. Translating it is a round trip nobody will see.

@@ -36,12 +36,12 @@ import {
   isElementVisible,
   visibleText,
   protectedText,
+  maySend,
   queryDeep,
   TRANSLATED_ATTR,
   BILINGUAL_CLASS,
   ORIGINAL_CLASS,
   RUN_CLASS,
-  contentNodes,
   removeRunMarkers,
   OWN_UI,
   type CollectOptions,
@@ -207,13 +207,9 @@ function wrapOriginal(block: HTMLElement): void {
   const doc = block.ownerDocument;
   const holder = doc.createElement('span');
   holder.className = ORIGINAL_CLASS;
-  if (block.classList.contains(RUN_CLASS)) {
-    // A run's text stands before its marker rather than inside it.
-    const nodes = contentNodes(block).filter((node) => node.isConnected);
-    block.parentNode?.insertBefore(holder, nodes[0] ?? block);
-    for (const node of nodes) holder.appendChild(node);
-    return;
-  }
+  // A run's text stands before its marker, among nodes the page's own scripts
+  // hold. Moving it breaks their next `insertBefore`, so it stays in view.
+  if (block.classList.contains(RUN_CLASS)) return;
   while (block.firstChild) holder.appendChild(block.firstChild);
   block.appendChild(holder);
 }
@@ -285,6 +281,10 @@ interface Watch {
   intersection: IntersectionObserver | null;
   mutation: MutationObserver | null;
   rescan: ReturnType<typeof setTimeout> | null;
+  /** How long the last rescan took, which sets how soon the next may start. */
+  cost: number;
+  /** Removes the listeners for content that appears without a mutation. */
+  unlisten: (() => void) | null;
   /** Off-screen blocks handed to the IntersectionObserver, awaiting arrival. */
   deferred: Set<HTMLElement>;
   /**
@@ -340,6 +340,7 @@ function stopWatching(): void {
   if (!watch) return;
   watch.intersection?.disconnect();
   watch.mutation?.disconnect();
+  watch.unlisten?.();
   if (watch.rescan !== null) clearTimeout(watch.rescan);
   if (watch.soon !== null) clearTimeout(watch.soon);
   watch = null;
@@ -750,6 +751,7 @@ export async function translateBlock(
   deps: PageTranslateDeps,
 ): Promise<boolean> {
   if (!block.isConnected || block.hasAttribute(TRANSLATED_ATTR)) return false;
+  if (!maySend(block)) return false;
   const source = visibleText(block).trim();
   if (!source) return false;
   if (deps.shouldSkipText?.(source)) return false;
@@ -941,6 +943,8 @@ function startWatching(root: Document, deps: PageTranslateDeps): void {
     intersection: null,
     mutation: null,
     rescan: null,
+    cost: 0,
+    unlisten: null,
     deferred: new Set(),
     claimed: new WeakSet(),
     pending: [],
@@ -968,14 +972,13 @@ function startWatching(root: Document, deps: PageTranslateDeps): void {
     );
   }
 
-  if (typeof view.MutationObserver === 'function') {
-    state.mutation = new view.MutationObserver((records) => {
-      if (records.every(isOurs)) return;
-      // Already due: leave it. Pushing it back on every change meant a page
-      // with a ticker or a rotating banner, which changes more often than the
-      // wait is long, was never looked at again.
-      if (state.rescan !== null) return;
-      state.rescan = setTimeout(() => {
+  const rescan = (): void => {
+    // Already due: leave it. Pushing it back on every change meant a page
+    // with a ticker or a rotating banner, which changes more often than the
+    // wait is long, was never looked at again.
+    if (state.rescan !== null) return;
+    state.rescan = setTimeout(
+      () => {
         if (watch !== state) return;
         state.rescan = null;
         // Blocks the page has thrown away since we deferred them. Held in a
@@ -989,8 +992,32 @@ function startWatching(root: Document, deps: PageTranslateDeps): void {
             state.deferred.delete(block);
           }
         }
+        const started = Date.now();
         offer(triage(collect(root, deps)));
-      }, RESCAN_DEBOUNCE_MS);
+        state.cost = Date.now() - started;
+      },
+      // A page that takes 100 ms to read and changes ten times a second must
+      // not be read all the time: at most about a twentieth of it goes here.
+      Math.max(RESCAN_DEBOUNCE_MS, state.cost * 20),
+    );
+  };
+
+  // Text that fades in or is unfolded changes no node, so the observer below
+  // never hears of it; it was skipped as unseen and has to be looked at again.
+  const revealed = ['transitionend', 'animationend', 'toggle'];
+  const onReveal = (event: Event): void => {
+    const target = event.target as Element | null;
+    if (!target?.closest?.(OWN_UI)) rescan();
+  };
+  for (const type of revealed) root.addEventListener(type, onReveal, true);
+  state.unlisten = () => {
+    for (const type of revealed) root.removeEventListener(type, onReveal, true);
+  };
+
+  if (typeof view.MutationObserver === 'function') {
+    state.mutation = new view.MutationObserver((records) => {
+      if (records.every(isOurs)) return;
+      rescan();
     });
     // `documentElement`, not `body`. A single-page app that swaps routes by
     // replacing the whole `<body>` leaves an observer on the old one, watching
@@ -1106,6 +1133,11 @@ async function drainQueue(
       // SPA route change, a feed trimming what scrolled past. Not a failure,
       // and translating it would attach text to a node nobody will ever see.
       if (!block.isConnected) continue;
+      if (!maySend(block)) {
+        // Given back, so it is offered again if the page brings it back.
+        watch?.claimed.delete(block);
+        continue;
+      }
 
       // Read now rather than at collection time, so a block that changed
       // while the queue drained is translated as it currently reads — and

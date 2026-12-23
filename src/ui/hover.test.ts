@@ -24,6 +24,7 @@ let release: (() => void)[] = [];
 
 function mount(): void {
   unmount = mountHoverTranslate(document, {
+    isUserEvent: () => true,
     getKey: () => Promise.resolve(key),
     translateBlock: (block) => {
       asked.push(block);
@@ -180,6 +181,7 @@ describe('mountHoverTranslate', () => {
     process.on('unhandledRejection', onUnhandled);
     try {
       unmount = mountHoverTranslate(document, {
+        isUserEvent: () => true,
         getKey: () =>
           Promise.reject(new Error('Extension context invalidated.')),
         translateBlock: () => Promise.resolve(true),
