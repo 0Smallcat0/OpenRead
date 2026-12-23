@@ -552,13 +552,16 @@ function collectWithin(
     const answer =
       flowOf(element) === 'inline' &&
       !element.shadowRoot &&
-      Array.from(element.children).every(
-        (child) =>
-          child.matches(OWN_UI) ||
-          child.matches(SKIP_WITHIN) ||
-          flowOf(child) === 'hidden' ||
-          isPhrase(child),
-      );
+      // What is inside a formula is laid out as boxes; the formula is still
+      // one word of the sentence.
+      (element.localName === 'math' ||
+        Array.from(element.children).every(
+          (child) =>
+            child.matches(OWN_UI) ||
+            child.matches(SKIP_WITHIN) ||
+            flowOf(child) === 'hidden' ||
+            isPhrase(child),
+        ));
     inlineCache.set(element, answer);
     return answer;
   };
