@@ -37,8 +37,9 @@ Translating a whole page, or one paragraph by pointing at it, leaves out what
 you are writing (editors and text boxes) and what the page is not showing
 (hidden, fully transparent, clipped or moved off the page). Text you select
 yourself, or translate in the box you are typing in, is sent because you asked
-for it. Only a key or mouse action of yours starts a translation; events a web
-page makes up are ignored.
+for it. Apart from automatic translation and captions, if you turned them on, only a
+key or mouse action of yours starts a translation; events a web page makes up
+are ignored.
 
 In no case is the text sent to the developer, and on the first two engines it
 is sent to no third party at all.
