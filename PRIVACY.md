@@ -1,6 +1,6 @@
 # Privacy Policy — OpenRead
 
-_Last updated: 2026-10-21_
+_Last updated: 2026-12-23_
 
 OpenRead is a local-first browser extension. On its two default engines your
 data never leaves your machine; the optional third sends the text you translate
@@ -17,19 +17,28 @@ receives no data of any kind from your use of the extension.
 It depends on which engine you have chosen in the popup.
 
 - **Chrome's built-in translator (the default).** The text is handed to
-  Chrome's own on-device translation model. It does not leave the browser, and
-  the extension makes no network request at all. Chrome downloads a language
-  pack from Google the first time you use a language pair; that download
-  carries the language pair, not your text.
+  Chrome's own on-device translation model. It does not leave your computer.
+  Chrome downloads a language pack from Google the first time you use a
+  language pair; that download carries the language pair, not your text. If
+  Chrome cannot translate a pair, the text is handed to Ollama only when the
+  Ollama address in your settings is on this computer (`localhost`, `127.x` or
+  `::1`); otherwise the translation fails and nothing is sent.
 - **Ollama.** The text is sent to the server at the URL you configure — by
   default `http://localhost:11434`, i.e. your own computer — and inference runs
   on that machine. If you point the URL at a remote machine, the text goes to
   that machine, which you chose and control.
-- **Your own API (opt-in).** The text, with a few sentences around it for
-  context, is sent to the OpenAI-compatible address you enter — OpenAI,
-  DeepSeek, OpenRouter, Google, Groq, or a server on your own computer — with
-  the key you paste. That provider handles it under its own terms and bills
+- **Your own API (opt-in).** The text is sent to the OpenAI-compatible address
+  you enter — OpenAI, DeepSeek, OpenRouter, Google, Groq, or a server on your
+  own computer — with the key you paste. The popup also asks that address for
+  its list of models, with the key. That provider handles it under its own terms and bills
   your key. Nothing is sent there until you choose this engine.
+
+Translating a whole page, or one paragraph by pointing at it, leaves out what
+you are writing (editors and text boxes) and what the page is not showing
+(hidden, fully transparent, clipped or moved off the page). Text you select
+yourself, or translate in the box you are typing in, is sent because you asked
+for it. Only a key or mouse action of yours starts a translation; events a web
+page makes up are ignored.
 
 In no case is the text sent to the developer, and on the first two engines it
 is sent to no third party at all.
@@ -45,7 +54,8 @@ translated, not where it goes. Once on, a page you open is handed to whichever
 engine you chose without you pressing anything — so on the default engine
 nothing leaves your machine either way, but if you have pointed the Ollama URL
 at a remote server, that server now sees pages you merely visited rather than
-pages you asked about. The popup can exclude a site permanently, and the whole
+pages you asked about. **With your own API, every page you open is sent to that
+provider and billed to your key.** The popup can exclude a site permanently, and the whole
 feature can be turned off in one control.
 
 ## Checking this yourself
@@ -74,7 +84,8 @@ you run it.
 
 - **Settings** (engine, Ollama server URL, model name, target language,
   automatic-translation mode and the list of sites excluded from it,
-  YouTube captions on or off, Obsidian vault and folder, enrichment toggle)
+  YouTube captions on or off, hover key, appearance, your glossary, Obsidian
+  vault and folder, enrichment toggle)
   are stored with
   `chrome.storage.sync`. They stay inside your browser profile; Chrome may sync
   them across your own signed-in browsers as with any extension setting. The
@@ -82,6 +93,8 @@ you run it.
 - **Your API key**, if you enter one, is stored with `chrome.storage.local`:
   in this browser profile only, never synced, and sent only to the API address
   you entered alongside it.
+- **Your place in each book** opened in the EPUB reader is kept in
+  `chrome.storage.local`, in this browser profile only.
 - **Captured notes** ("Save to Obsidian") are written to your local Obsidian
   vault via the `obsidian://` URL scheme, or copied to your clipboard as a
   fallback. They are not transmitted anywhere else.
@@ -91,9 +104,11 @@ you run it.
 - `storage` — persist the settings above.
 - `activeTab` and host access on all sites — inject the selection-translate UI
   on pages you read, translate a page when you ask for it, and route `.pdf`
-  navigations into the bundled PDF.js viewer. Page content is read only when
-  you select text and invoke a translation, or explicitly ask for the whole
-  page.
+  navigations into the bundled PDF.js viewer. Page text is translated when
+  you select it, point at a paragraph with the hover key held, ask for the
+  whole page or captions, or on its own if you turned automatic translation
+  on. To fetch Chrome's language pack ahead of time, the language a page
+  declares is also read; no page text is taken for that.
 - `contextMenus` — add the three right-click entries ("Translate selection with
   OpenRead", "Translate this page with OpenRead", "Translate what you typed
   with OpenRead"). It reads nothing.
