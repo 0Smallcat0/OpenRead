@@ -1,7 +1,7 @@
 # Chrome Web Store listing copy
 
-Paste-ready copy for the store listing, current as of **2.25.0** (text
-outside paragraph elements).
+Paste-ready copy for the store listing, current as of **2.25.1** (no
+change to the copy since 2.25.0).
 
 > **Who it is written for.** The readers most likely to install a free,
 > no-login translator today are the ones a paid one has just pushed out: its
@@ -228,7 +228,8 @@ Chrome 138 以降のデスクトップ版が必要です。
   - `storage` — persist user settings (engine, Ollama server URL, model,
     the user's API address and model, target language, the language typed text
     is translated into, automatic translation and its per-site exceptions,
-    YouTube captions on or off, appearance, the user's glossary of terms,
+    YouTube captions on or off, appearance, the user's glossary of terms, the
+    reader's place in each EPUB,
     Obsidian vault/folder, enrichment toggle). The user's API key is kept in
     `chrome.storage.local` — this browser profile only, never synced.
   - `activeTab` — interact with the currently active tab when the user invokes
@@ -247,13 +248,14 @@ Chrome 138 以降のデスクトップ版が必要です。
     web pages never match it. Declarative only: no traffic is observed.
   - Host permission `<all_urls>` — the selection- and page-translate UI must
     work on any site the user reads, and `.pdf` navigations on any host are
-    routed into the bundled PDF.js viewer. Page content is read only when the
-    user selects text and invokes a translation, or explicitly asks for the
-    whole page. On youtube.com the extension reads the caption track YouTube's
+    routed into the bundled PDF.js viewer. Page text is translated when the user
+    selects it, points at a paragraph with the hover key held, asks for the
+    whole page or captions, or, if they turned automatic translation on, when a
+    page opens. On youtube.com the extension reads the caption track YouTube's
     own player downloads, and translates its lines only while the user has
     captions (CC) on; it makes no request to YouTube of its own.
 - **Remote code:** No. All code is packaged. On the default engine the
-  extension makes no network requests at all; on the Ollama engine, only to the
+  extension sends no text off the computer; on the Ollama engine, only to the
   user-configured server; on the user's own API, only to the address the user
   entered.
 - **Data usage:** Check **"Website content"** and nothing else, then certify
@@ -264,7 +266,7 @@ Chrome 138 以降のデスクトップ版が必要です。
   must disclose how they handle user data "even when data is processed or
   stored locally". The developer receives nothing; text reaches a third party
   only on the user's own API, sent to the address and key the user entered,
-  for the translation the user asked for. The privacy policy carries the
+  for a translation the user asked for or switched on. The privacy policy carries the
   Limited Use statement this disclosure requires. Answering "No, I do not
   collect user data" would disagree with what the extension does, and the
   FAQ lists such a mismatch as grounds for suspension.

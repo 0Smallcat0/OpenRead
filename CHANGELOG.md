@@ -7,6 +7,33 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [2.25.1] - 2026-12-23
+
+2.25.0 was withdrawn from Chrome Web Store review and never published there.
+This release fixes what was wrong in it, and some things older than it.
+
+### Fixed
+
+- **Drafts and hidden text are no longer sent.** 2.25.0 translated editors
+  written as `contenteditable=""`, `plaintext-only` or `TRUE`, and text a page
+  hides with `visibility` or `opacity`. Editors, text boxes and text nobody can
+  see are now left out; a section that fades in is translated when it appears.
+- **A web page can no longer start a translation itself** with made-up mouse or
+  keyboard events, which spent your API key on text of its choosing.
+- **A web page can no longer load the PDF viewer** and have it fetch an address
+  with your cookies. No file of the extension is open to pages now.
+- **Built-in never sends text to an Ollama server on another machine.**
+- **A sentence with a button, a formula or a `display:contents` element in it**
+  is translated as one sentence.
+- **"Translation only" no longer moves loose text**, which broke pages that
+  re-render. Such text stays visible above its translation.
+- **Pointing at a paragraph already translated in pieces** no longer translates
+  and bills the whole of it again.
+- **A very large page that keeps changing** is no longer re-read without pause.
+- **The API key is dropped when the API address moves to another host.**
+- Links in EPUB books lose their `ping` attribute.
+- The privacy policy now says what the extension does.
+
 ## [2.25.0] - 2026-12-23
 
 Thirty real pages, ten arXiv papers and ten YouTube videos, translated by

@@ -272,3 +272,15 @@ describe('renderChapter: SVG presentation attributes', () => {
     expect(html).toContain('stroke="url(\'#g\')"');
   });
 });
+
+describe('renderChapter: a link that reports being clicked', () => {
+  it('loses its ping', async () => {
+    const { fragment } = await renderChapter(
+      '<html><body><p><a href="https://example.com/" ping="https://t.example/ping">x</a></p></body></html>',
+      'OEBPS/c.xhtml',
+      assetsHolding({}),
+      document,
+    );
+    expect(fragment.querySelector('[ping]')).toBeNull();
+  });
+});

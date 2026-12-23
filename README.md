@@ -86,7 +86,7 @@ seconds.
   already looking at, without re-translating it.
 - **Chrome decides which pairs exist.** It downloads packs per language pair,
   and a pair it has no pack for is one the built-in engine cannot do. When that
-  happens OpenRead falls back to Ollama if you run it; if you do not, it says
+  happens OpenRead falls back to Ollama if you run it on this computer; if you do not, it says
   so and points you at **Your own API key** in the popup, which has no pairs to
   run out of.
 

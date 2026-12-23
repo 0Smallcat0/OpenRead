@@ -21,6 +21,7 @@ import {
 } from '../api/builtin';
 import { toBcp47 } from '../core/bcp47';
 import { buildOriginStripRule, ORIGIN_STRIP_RULE_ID } from '../core/dnr-rule';
+import { isThisMachine } from '../core/local-address';
 import { describeEngineFailure } from '../core/diagnostics';
 import {
   parseGlossary,
@@ -808,6 +809,16 @@ export default defineBackground(() => {
             }
             builtinReason = error.message;
           }
+        }
+
+        // Built-in was chosen because nothing leaves the machine. Falling back
+        // to an Ollama server elsewhere would break that without a word.
+        if (engine === 'builtin' && !isThisMachine(baseUrl)) {
+          post({
+            status: 'error',
+            message: builtinReason ?? "Chrome's translator is unavailable.",
+          });
+          return;
         }
 
         await ruleReady();

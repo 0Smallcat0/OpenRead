@@ -166,6 +166,7 @@ beforeEach(() => {
     },
   });
   teardown = mountSelectionTranslator({
+    isUserEvent: () => true,
     getSettings: () => Promise.resolve(SETTINGS),
   });
 });
@@ -716,6 +717,7 @@ describe('what the panel says while it waits', () => {
     vi.useFakeTimers();
     teardown?.();
     teardown = mountSelectionTranslator({
+      isUserEvent: () => true,
       getSettings: () => Promise.resolve({ ...SETTINGS, engine: 'ollama' }),
     });
     const icon = await selectWithRealTimers('Hello, world!');
@@ -733,6 +735,7 @@ describe('what the panel says while it waits', () => {
     vi.useFakeTimers();
     teardown?.();
     teardown = mountSelectionTranslator({
+      isUserEvent: () => true,
       getSettings: () => Promise.resolve({ ...SETTINGS, engine: 'builtin' }),
     });
     const icon = await selectWithRealTimers('Hello, world!');
@@ -866,6 +869,7 @@ describe('what language the selection is in', () => {
   async function mountForEnglish(): Promise<void> {
     teardown?.();
     teardown = mountSelectionTranslator({
+      isUserEvent: () => true,
       getSettings: () =>
         Promise.resolve({ ...SETTINGS, targetLang: 'English' }),
     });
@@ -912,6 +916,7 @@ describe('what language the selection is in', () => {
     document.documentElement.lang = 'en';
     teardown?.();
     teardown = mountSelectionTranslator({
+      isUserEvent: () => true,
       getSettings: () =>
         Promise.resolve({ ...SETTINGS, targetLang: 'English' }),
       fromPageLanguage: false,

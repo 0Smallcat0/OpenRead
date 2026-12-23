@@ -13,6 +13,8 @@
  * cannot be produced by accident while reading.
  */
 import { BLOCK_SELECTOR, OWN_UI, TRANSLATED_ATTR } from './blocks';
+import { DRAFTING, isDraftDocument } from './unseen';
+import { isUserEvent, type UserEventCheck } from './user-event';
 
 /** Which key has to be held. `off` mounts nothing. */
 export type HoverKey = 'off' | 'alt' | 'ctrl' | 'shift';
@@ -30,6 +32,8 @@ export interface HoverDeps {
    * nothing to do — already translated, or not worth a round trip.
    */
   translateBlock: (block: HTMLElement) => Promise<boolean>;
+  /** Tests only. See `user-event.ts`. */
+  isUserEvent?: UserEventCheck;
 }
 
 function ensureStyle(doc: Document): void {
@@ -70,11 +74,12 @@ function blockAt(doc: Document, x: number, y: number): HTMLElement | null {
   // Never our own inserted translation, and never something the reader is
   // typing into: both are cases where "translate what I am pointing at" has an
   // answer nobody wants.
-  if (at.closest('input, textarea, select, [contenteditable="true"]')) {
-    return null;
-  }
+  if (isDraftDocument(doc) || at.closest(`input, ${DRAFTING}`)) return null;
   const block = at.closest<HTMLElement>(BLOCK_SELECTOR);
   if (!block || block.hasAttribute(TRANSLATED_ATTR)) return null;
+  // Already translated a piece at a time by a page run: asking again would
+  // print the whole of it a second time, and bill it.
+  if (block.querySelector(`[${TRANSLATED_ATTR}]`)) return null;
   return block;
 }
 
@@ -99,7 +104,10 @@ export function mountHoverTranslate(
     marked = null;
   };
 
+  const trusted = deps.isUserEvent ?? isUserEvent;
+
   const onMove = (event: MouseEvent): void => {
+    if (!trusted(event)) return;
     // Caught: this runs on every mousemove, and once the extension reloads
     // the script left in an open tab fails every storage read — "Extension
     // context invalidated" — which was one unhandled rejection per pixel.

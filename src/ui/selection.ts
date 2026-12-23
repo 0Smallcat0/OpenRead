@@ -13,6 +13,7 @@ import { shouldBypassAI } from '../core/language';
 import { toBcp47 } from '../core/bcp47';
 import { resolveSourceUrl } from '../core/capture';
 import { captureNote, copyToClipboard, type CaptureConfig } from './capture';
+import { isUserEvent, type UserEventCheck } from './user-event';
 import type { CaptureNote } from '../core/types';
 import {
   STREAM_PORT_NAME,
@@ -237,6 +238,8 @@ export interface SelectionSettings {
 export interface SelectionUIOptions {
   /** Read the current model + target language at translate time. */
   getSettings: () => Promise<SelectionSettings>;
+  /** Tests only. See `user-event.ts`. */
+  isUserEvent?: UserEventCheck;
   /**
    * Whether the document's own `<html lang>` describes the text on it.
    *
@@ -255,6 +258,8 @@ export interface SelectionUIOptions {
 export function mountSelectionTranslator(
   options: SelectionUIOptions,
 ): () => void {
+  /** Guards every listener that can send text or write anywhere. */
+  const trusted = options.isUserEvent ?? isUserEvent;
   let icon: HTMLButtonElement | null = null;
   let panel: HTMLDivElement | null = null;
   let activePort: chrome.runtime.Port | null = null;
@@ -323,6 +328,7 @@ export function mountSelectionTranslator(
     ].join(';');
     // mousedown (not click) so we act before the selection is cleared.
     el.addEventListener('mousedown', (e) => {
+      if (!trusted(e)) return;
       e.preventDefault();
       e.stopPropagation();
       ignoreNextMouseUp = true;
@@ -332,6 +338,7 @@ export function mountSelectionTranslator(
     // ...but a keyboard press never clears the selection, so Enter/Space works
     // through the normal keydown path.
     el.addEventListener('keydown', (e) => {
+      if (!trusted(e)) return;
       if (e.key !== 'Enter' && e.key !== ' ') return;
       e.preventDefault();
       e.stopPropagation();
@@ -749,6 +756,7 @@ export function mountSelectionTranslator(
       }
 
       copy.addEventListener('click', (e) => {
+        if (!trusted(e)) return;
         e.preventDefault();
         e.stopPropagation();
         const restore = (): void => {
@@ -771,6 +779,7 @@ export function mountSelectionTranslator(
         );
       });
       btn.addEventListener('click', (e) => {
+        if (!trusted(e)) return;
         e.preventDefault();
         e.stopPropagation();
         btn.disabled = true;
@@ -920,6 +929,7 @@ export function mountSelectionTranslator(
   }
 
   function onMouseUp(event: MouseEvent): void {
+    if (!trusted(event)) return;
     if (ignoreNextMouseUp) {
       ignoreNextMouseUp = false;
       return;
@@ -937,6 +947,7 @@ export function mountSelectionTranslator(
    * the button's own keyboard support unreachable.
    */
   function onKeyUp(event: KeyboardEvent): void {
+    if (!trusted(event)) return;
     const selectionKey =
       (event.shiftKey &&
         /^(Arrow(Left|Right|Up|Down)|Home|End|Page(Up|Down))$/.test(
