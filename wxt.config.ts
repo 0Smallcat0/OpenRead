@@ -90,13 +90,10 @@ export default defineConfig({
       },
     },
     host_permissions: ['<all_urls>'],
-    web_accessible_resources: [
-      {
-        // Bundled PDF.js viewer + our injected translation layer.
-        resources: ['pdfjs/*'],
-        matches: ['<all_urls>'],
-      },
-    ],
+    // No `web_accessible_resources`, on purpose. The PDF viewer is opened by
+    // the background worker, which needs none, and listing it let any site
+    // frame it with a `?file=` of its choosing, fetched with the reader's
+    // cookies, and tell that the extension was installed.
     content_security_policy: {
       extension_pages:
         "script-src 'self' 'wasm-unsafe-eval'; object-src 'self';",
