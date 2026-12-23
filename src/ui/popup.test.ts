@@ -1082,3 +1082,42 @@ describe('the popup page and this file agree', () => {
     expect(missing).toEqual([]);
   });
 });
+
+describe('a key stays with the server it was entered for', () => {
+  async function moveTo(address: string): Promise<void> {
+    ($('apiBaseUrl') as HTMLInputElement).value = address;
+    $('apiBaseUrl').dispatchEvent(new Event('change'));
+    await settle();
+  }
+
+  beforeEach(() => {
+    stored = { engine: 'openai', apiBaseUrl: 'https://api.example.com/v1' };
+    local = { apiKey: 'sk-saved' };
+  });
+
+  const probes = () =>
+    vi
+      .fn<NonNullable<PopupDeps['probeApi']>>()
+      .mockResolvedValue({ kind: 'ok', models: [] });
+
+  it('is dropped, not sent, when the address moves to another host', async () => {
+    const probeApi = probes();
+    mountPopup(document, deps({ probeApi }));
+    await settle();
+    await moveTo('https://other.example.net/v1');
+    expect(($('apiKey') as HTMLInputElement).value).toBe('');
+    expect(local.apiKey).toBe('');
+    expect(probeApi).not.toHaveBeenCalledWith(
+      'https://other.example.net/v1',
+      'sk-saved',
+      expect.anything(),
+    );
+  });
+
+  it('is kept when only the path changes', async () => {
+    mountPopup(document, deps({ probeApi: probes() }));
+    await settle();
+    await moveTo('https://api.example.com/v2');
+    expect(local.apiKey).toBe('sk-saved');
+  });
+});

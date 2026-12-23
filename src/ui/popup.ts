@@ -619,6 +619,15 @@ export function mountPopup(root: ParentNode, deps: PopupDeps): boolean {
    * write-through would store the empty field over it.
    */
   let keyLoaded = false;
+  /** The server the key in the box was entered for. Empty when unknown. */
+  let keyOrigin = '';
+  const apiOrigin = (): string => {
+    try {
+      return new URL(el.apiBaseUrl?.value.trim() ?? '').origin;
+    } catch {
+      return '';
+    }
+  };
 
   const checkApi = (): void => {
     if (currentEngine() !== 'openai' || !deps.probeApi || !el.apiConnection) {
@@ -753,6 +762,7 @@ export function mountPopup(root: ParentNode, deps: PopupDeps): boolean {
     el.baseUrl.value = settings.baseUrl;
     el.model.value = settings.modelId;
     if (el.apiBaseUrl) el.apiBaseUrl.value = settings.apiBaseUrl;
+    keyOrigin = apiOrigin();
     if (el.apiModel) el.apiModel.value = settings.apiModel;
     el.lang.value = settings.targetLang;
     el.auto.value = settings.autoTranslate;
@@ -860,6 +870,17 @@ export function mountPopup(root: ParentNode, deps: PopupDeps): boolean {
   });
   // A new address or key is a new question for the server; a new model name
   // is answered by the list already in hand.
+  // Before the listeners below, which send the key to whatever the address
+  // box says: one provider's key must not follow the address to another.
+  el.apiBaseUrl?.addEventListener('change', () => {
+    const origin = apiOrigin();
+    if (!origin) return;
+    if (keyOrigin && origin !== keyOrigin && el.apiKey) el.apiKey.value = '';
+    keyOrigin = origin;
+  });
+  el.apiKey?.addEventListener('change', () => {
+    keyOrigin = apiOrigin();
+  });
   for (const field of [el.apiBaseUrl, el.apiKey]) {
     field?.addEventListener('change', () => {
       checkApi();
